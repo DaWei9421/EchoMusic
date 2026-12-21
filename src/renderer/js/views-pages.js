@@ -659,8 +659,7 @@
         const t = demo[idx];
         if (!t) return;
         if (e.target.closest('.like-btn')) {
-          const liked = St.toggleLike(t);
-          U.toast(liked ? '已添加到我喜欢的音乐' : '已取消喜欢', liked ? 'success' : 'info', 1400);
+          V.toggleLikeSync(t, { btn: e.target.closest('.like-btn') });
           return;
         }
         P.playList(demo, idx);
@@ -793,7 +792,6 @@
     const render = () => {
       const remote = loggedIn ? (S.wyLiked || []) : [];
       const remoteSet = new Set(remote.map(t => t.key));
-      const pendingRemote = new Set();
       const local = S.liked.slice();
       const extras = remote.length ? local.filter(t => t && !remoteSet.has(t.key)) : [];
       const list = remote.length ? remote.concat(extras) : local;
@@ -810,14 +808,14 @@
             (extras.length ? ' · 另有本机喜欢 ' + extras.length + ' 首' : '') +
             ' · 点红心可直接写回网易云 · 播放时自动使用已启用音源解析';
         } else if (syncErr) {
-          meta = '同步失败：' + esc(syncErr) + (pid ? ' · 歌单 ID ' + esc(pid) : '');
+          meta = '同步失败：' + esc(syncErr) + (pid ? ' · 歌单 ID ' + esc(pid) : '') + ' · 点红心可直接写回网易云';
         } else {
-          meta = '正在从网易云同步喜欢的歌曲…' + (pid ? '（歌单 ID ' + esc(pid) + '）' : '') + ' · 播放仍使用已启用音源';
+          meta = '正在从网易云同步喜欢的歌曲…' + (pid ? '（歌单 ID ' + esc(pid) + '）' : '') + ' · 点红心可直接写回网易云';
         }
         syncBtn = '<button class="btn ghost" data-liked-sync="1">' + icon('refresh') + (remote.length ? '同步网易云' : '重试同步') + '</button>';
       } else {
         kicker = icon('heart-fill') + '我的收藏';
-        meta = '共 ' + list.length + ' 首 · 喜欢是收藏一首歌最简单的方式，最近喜欢的排在最前面';
+        meta = '共 ' + list.length + ' 首 · 登录网易云后点红心可直接写回网易云';
       }
       const hero =
         '<div class="list-hero">' +
@@ -838,7 +836,7 @@
         '</div>';
       let body;
       if (list.length) {
-        body = V.trackTableHtml(list, { isLiked: t => remoteSet.has(t.key) || St.isLiked(t.key) });
+        body = V.trackTableHtml(list, { isLiked: t => (loggedIn && t.source === 'wy') ? remoteSet.has(t.key) : St.isLiked(t.key) });
       } else if (loggedIn && !syncErr) {
         body = '<div class="loading-box"><div class="spinner"></div><span>正在同步网易云「我喜欢的音乐」歌单…</span></div>';
       } else if (loggedIn) {
@@ -850,88 +848,12 @@
       const root = el.querySelector('.view-inner');
       if (!root) return;
       V.wireListActions(root, list, {});
-      // 远程喜欢曲目：点红心 / 右键移除 = 调用网易云接口取消红心，成功后从本地缓存移除
-      const unlikeRemote = async (t, btn) => {
-        if (pendingRemote.has(t.key)) return;
-        const rawId = String(t.id != null ? t.id : ((t.info && (t.info.songId != null ? t.info.songId : t.info.id)) || ''));
-        const id = rawId.replace(/^wy:/, '');
-        if (!/^\d+$/.test(id)) { U.toast('歌曲 ID 无效，无法写回网易云', 'error', 2400); return; }
-        if (!ne || typeof ne.likeTrack !== 'function') { U.toast('当前版本不支持写回网易云，请更新应用后重试', 'error', 2400); return; }
-        pendingRemote.add(t.key);
-        if (btn) btn.disabled = true;
-        try {
-          const res = await ne.likeTrack(id, false);
-          if (!res || !res.ok) {
-            const msg = (res && res.needLogin)
-              ? (res.error || '网易云登录状态已失效，请重新登录')
-              : ('取消喜欢失败：' + ((res && res.error) || '未知错误'));
-            U.toast(msg, 'error', 3000);
-            if (res && res.needLogin && V.route && V.route.name === 'liked') V.rerender();
-            return;
-          }
-          S.wyLiked = (S.wyLiked || []).filter(x => x.key !== t.key);
-          S.wyTotal = Math.max(0, (Number(S.wyTotal) || 0) - 1);
-          S.wyLikedAt = Date.now();
-          if (St.isLiked(t.key)) St.toggleLike(t);
-          St.save();
-          St.emit('wyLiked', { count: S.wyLiked.length, total: S.wyTotal });
-          U.toast('已取消喜欢，并同步到网易云「我喜欢的音乐」', 'success', 2000);
-          if (V.route && V.route.name === 'liked') V.rerender();
-        } catch (e) {
-          U.toast('取消喜欢失败：' + ((e && e.message) || String(e)), 'error', 2800);
-        } finally {
-          pendingRemote.delete(t.key);
-          if (btn && document.body.contains(btn)) btn.disabled = false;
-        }
-      };
+      // 红心与「从我喜欢中移除」统一走网易云写回：成功后才更新本地列表与数量，失败保持原状并提示原因
       V.wireTrackTable(root.querySelector('.track-table'), list, {
-        isLiked: t => remoteSet.has(t.key) || St.isLiked(t.key),
-        onLike: (t, btn) => {
-          if (remoteSet.has(t.key)) { unlikeRemote(t, btn); return; }
-          if (loggedIn && t.source === 'wy' && ne && typeof ne.likeTrack === 'function' && !St.isLiked(t.key)) {
-            // 本机收藏里的网易云歌曲：先写回网易云，成功后再加入喜欢列表
-            if (pendingRemote.has(t.key)) return;
-            const rawId = String(t.id != null ? t.id : ((t.info && (t.info.songId != null ? t.info.songId : t.info.id)) || '')); 
-            const id = rawId.replace(/^wy:/, '');
-            if (!/^\d+$/.test(id)) { U.toast('歌曲 ID 无效，无法写回网易云', 'error', 2400); return; }
-            pendingRemote.add(t.key);
-            if (btn) btn.disabled = true;
-            (async () => {
-              try {
-                const res = await ne.likeTrack(id, true);
-                if (!res || !res.ok) {
-                  U.toast((res && res.needLogin) ? (res.error || '网易云登录状态已失效，请重新登录') : ('添加喜欢失败：' + ((res && res.error) || '未知错误')), 'error', 3000);
-                  if (res && res.needLogin && V.route && V.route.name === 'liked') V.rerender();
-                  return;
-                }
-                const slim = St.slim(t);
-                if (slim && !(S.wyLiked || []).some(x => x.key === slim.key)) {
-                  S.wyLiked = [slim].concat(S.wyLiked || []);
-                  S.wyTotal = (Number(S.wyTotal) || 0) + 1;
-                }
-                S.wyLikedAt = Date.now();
-                if (St.isLiked(t.key)) St.toggleLike(t);
-                St.save();
-                St.emit('wyLiked', { count: (S.wyLiked || []).length, total: S.wyTotal });
-                U.toast('已添加喜欢，并同步到网易云「我喜欢的音乐」', 'success', 2000);
-                if (V.route && V.route.name === 'liked') V.rerender();
-              } catch (e) {
-                U.toast('添加喜欢失败：' + ((e && e.message) || String(e)), 'error', 2800);
-              } finally {
-                pendingRemote.delete(t.key);
-                if (btn && document.body.contains(btn)) btn.disabled = false;
-              }
-            })();
-            return;
-          }
-          const liked = St.toggleLike(t);
-          U.toast(liked ? '已添加到我喜欢的音乐' : '已取消喜欢', liked ? 'success' : 'info', 1400);
-        },
+        isLiked: t => (loggedIn && t.source === 'wy') ? remoteSet.has(t.key) : St.isLiked(t.key),
+        onLike: (t, btn) => { V.toggleLikeSync(t, { btn }); },
         removeLabel: '从我喜欢中移除',
-        onRemove: t => {
-          if (remoteSet.has(t.key)) { unlikeRemote(t); return; }
-          if (St.toggleLike(t)) U.toast('已取消喜欢', 'info', 1400);
-        },
+        onRemove: t => { V.toggleLikeSync(t, { action: 'unlike' }); },
       });
       const btn = root.querySelector('[data-liked-sync]');
       if (btn) btn.addEventListener('click', async () => {

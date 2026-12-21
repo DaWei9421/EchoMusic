@@ -321,7 +321,7 @@
 
     const like = $('#pb-like');
     if (like) {
-      const liked = !!(cur && St.isLiked(cur.key));
+      const liked = !!(cur && V.isTrackLiked(cur));
       like.classList.toggle('liked', liked);
       like.innerHTML = icon(liked ? 'heart-fill' : 'heart');
       like.title = liked ? '取消喜欢' : '喜欢';
@@ -433,8 +433,7 @@
     $('#pb-like').addEventListener('click', () => {
       const cur = P.getCurrent();
       if (!cur) { U.toast('当前没有播放中的歌曲', 'info', 1400); return; }
-      const liked = St.toggleLike(cur);
-      U.toast(liked ? '已添加到我喜欢的音乐' : '已取消喜欢', 'success', 1500);
+      V.toggleLikeSync(cur, { btn: $('#pb-like') });
     });
     $('#pb-desk').addEventListener('click', () => setDesktopLyric(!S.settings.desktopLyric));
     $('#pb-mini').addEventListener('click', () => {
