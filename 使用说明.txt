@@ -12,7 +12,7 @@ Music（Windows 桌面版 v1.3.4 + 安卓 APP v1.3.4）
      · 下载 Music-v1.3.4-android.apk，发送到手机后点击安装，允许「安装未知来源应用」。
      · 首次启动会申请「读取音频文件」权限（用于扫描手机本地音乐），拒绝不影响在线功能。
      · 下载、导出的 M3U 与备份文件保存在 /Android/data/com.music.app/files/Music。
-     · 本地安装包位于源码 dist\Music-android.apk，Windows 便携版位于 dist\Music-win32-x64\。
+     · 本地安装包位于源码 dist\Music-v1.3.4-android.apk，Windows 便携版位于 dist\Music-win32-x64\。
 
 二、首次使用步骤
   1. 打开应用后在「搜索」输入歌名或歌手，选择平台（网易云 / 酷我 / 酷狗 / QQ音乐 / 咪咕），

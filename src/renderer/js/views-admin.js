@@ -408,7 +408,7 @@
 
           '<div class="set-group"><div class="set-group-title">' + icon('shield') + '数据与关于</div><div class="set-card">' +
             '<div class="about-card"><div class="about-logo">' + icon('music') + '</div>' +
-              '<div style="flex:1;min-width:0"><div class="about-name">Music</div><div class="about-ver">版本 v' + esc(info.version || '1.3.4') + ' · 黑胶质感音乐播放器 · 本地优先 · 无社交 / 无云村</div></div></div>' +
+              '<div style="flex:1;min-width:0"><div class="about-name">Music</div><div class="about-ver">版本 v' + esc(info.version || '未知') + ' · 黑胶质感音乐播放器 · 本地优先 · 无社交 / 无云村</div></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">数据目录</div><div class="set-row-desc">歌单、收藏、播放记录、本地曲库索引与音源脚本都保存在这里</div></div>' +
               '<div class="set-row-ctrl"><span class="path-chip" title="' + esc(info.userData || '') + '">' + esc(info.userData || '—') + '</span><button class="btn sm ghost" data-set="open-userdata">' + icon('folder') + '打开</button></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">备份与恢复</div><div class="set-row-desc">将所有歌单、收藏、播放记录、设置、音源脚本导出为一个 JSON 备份文件；恢复后会覆盖当前数据并重新载入界面</div></div>' +

@@ -8,7 +8,12 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "pack": "electron-packager . \"Music\" --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --asar --ignore=\"^/(dist|tools|\\.screenshots)\""
+    "pack": "electron-packager . \"Music\" --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --asar --ignore=\"^/(dist|android|scripts|tools|\\.screenshots|\\.git)\"",
+    "version:check": "node scripts/release.mjs check",
+    "sync:android": "node scripts/release.mjs sync",
+    "release": "node scripts/release.mjs release",
+    "release:build": "node scripts/release.mjs build",
+    "release:publish": "node scripts/release.mjs publish"
   },
   "dependencies": {
     "music-metadata": "7.14.0"

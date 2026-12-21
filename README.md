@@ -37,6 +37,22 @@
 
 更多细节见 [使用说明.txt](使用说明.txt)；Windows 压缩包内也附带同一份说明。
 
+## 版本号与发布流程
+
+- 版本号唯一来源是根目录 `package.json` 的 `version`：桌面端读取 `app.getVersion()`，安卓端由 Gradle 读取同一字段生成 `versionName`（`versionCode = major * 10000 + minor * 100 + patch`），`EchoBridge` 使用 `BuildConfig.VERSION_NAME`，无需手改 Java/Gradle 版本。
+- 渲染层与内置音源通过脚本同步到安卓 `assets/www`，不要直接手改安卓目录里的副本。
+- 常用命令：
+
+```bash
+npm run version:check                 # 检查版本号、文档、安卓资源是否一致
+npm run sync:android                  # 同步渲染层与 assets 到安卓 assets/www
+npm run release -- 1.3.5              # 升版本、更新文档版本号、构建 Windows 便携包与安卓 APK
+npm run release -- 1.3.5 --publish    # 构建完成后提交、打 tag、推送 GitHub 并创建 Release 上传安装包
+npm run release:publish               # 仅发布当前已构建的版本（需工作区干净）
+```
+
+发布前请先在 `README.md` 更新对应版本的新增说明；脚本会自动替换安装包文件名和版本号引用。发布只推送 GitHub `origin`，不会操作其他远端。
+
 ## 快速上手
 
 1. **直接搜索播放**：打开「搜索」，输入歌名 / 歌手，选平台（网易云 / 酷我 / 酷狗 / QQ音乐 / 咪咕），点击结果即可播放。
