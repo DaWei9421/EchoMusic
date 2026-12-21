@@ -427,7 +427,7 @@ function setLyricWindow(enabled, payload) {
     width: w, height: h, x: Math.round(workArea.x + (workArea.width - w) / 2), y: workArea.y + workArea.height - h - 80,
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
     alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false, backgroundColor: '#00000000',
-    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false },
+    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: true },
   });
   lyricWindow.setAlwaysOnTop(true, 'screen-saver');
   lyricWindow.loadFile(path.join(APP_DIR, 'src', 'renderer', 'lyrics.html'));
@@ -447,6 +447,13 @@ function setLyricWindow(enabled, payload) {
 function currentSettings() { return (store && store.data && store.data.settings) || {}; }
 function sendToRenderer(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+}
+function syncMainWindowThrottle() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const hidden = !mainWindow.isVisible() || mainWindow.isMinimized();
+  // 后台播放且开启桌面歌词时需要保持高频刷新歌词进度；其余后台场景交给 Chromium 节流以降低 CPU/内存占用
+  const keepSmooth = hidden && trayState.playing && !!currentSettings().desktopLyric;
+  try { mainWindow.webContents.setBackgroundThrottling(!keepSmooth); } catch (e) { /* ignore */ }
 }
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) { createMainWindow(); return; }
@@ -500,6 +507,7 @@ function createTray() {
 function updateTrayState(st) {
   if (!st || typeof st !== 'object') return;
   trayState = { playing: !!st.playing, title: String(st.title || '') };
+  syncMainWindowThrottle();
   if (!tray) return;
   try {
     tray.setToolTip(trayState.title ? (trayState.playing ? '▶ ' : '⏸ ') + trayState.title + ' - ' + APP_TITLE : APP_TITLE);
@@ -758,10 +766,14 @@ function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1380, height: 880, minWidth: 1080, minHeight: 680, frame: false, show: false,
     backgroundColor: '#f6f6f6', icon: ICON, title: APP_TITLE,
-    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: false, spellcheck: false, backgroundThrottling: false },
+    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: false, spellcheck: false, backgroundThrottling: true },
   });
   mainWindow.loadFile(path.join(APP_DIR, 'src', 'renderer', 'index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.on('show', syncMainWindowThrottle);
+  mainWindow.on('hide', syncMainWindowThrottle);
+  mainWindow.on('minimize', syncMainWindowThrottle);
+  mainWindow.on('restore', syncMainWindowThrottle);
   const sendState = () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('win:state', { maximized: mainWindow.isMaximized() }); };
   mainWindow.on('maximize', sendState);
   mainWindow.on('unmaximize', sendState);
@@ -911,6 +923,7 @@ function registerIpc() {
     if (prev.builtinRemoved) next.builtinRemoved = prev.builtinRemoved;
     store.set(next);
     applyMediaKeys();
+    syncMainWindowThrottle();
     return true;
   });
 

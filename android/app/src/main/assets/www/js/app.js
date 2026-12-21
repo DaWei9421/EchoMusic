@@ -404,6 +404,13 @@
     pushDesktopLyric(false);
   }
 
+  let tickTimer = null;
+  function scheduleTick(delay) {
+    if (tickTimer) clearTimeout(tickTimer);
+    const wait = typeof delay === 'number' ? delay : (P.isPlaying() ? 250 : (document.hidden ? 3000 : 750));
+    tickTimer = setTimeout(() => { tick(); scheduleTick(); }, wait);
+  }
+
   function bindPlayerBar() {
     progSlider = U.bindSlider($('#pb-prog'), {
       value: 0,
@@ -775,6 +782,7 @@
       V.updateActive();
       if (queueOpen) renderQueue();
       pushDesktopLyric(false);
+      scheduleTick();
     });
     P.on('queue', () => {
       const count = $('#qd-count');
@@ -869,7 +877,8 @@
     navigate({ name: 'discover' });
     refreshSidebar();
     window.echoAPI.invoke('win:isMaximized').then(applyWinState).catch(() => {});
-    setInterval(tick, 250);
+    document.addEventListener('visibilitychange', () => scheduleTick());
+    scheduleTick();
     if (S.settings.desktopLyric) setDesktopLyric(true);
     // 已登录网易云时，后台自动同步「我喜欢的音乐」歌单（仅元数据，播放仍走内置音源）
     if (window.EchoNetEase && window.EchoNetEase.ready) {
