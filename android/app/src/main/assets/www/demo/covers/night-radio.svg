@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101a3c"/><stop offset=".55" stop-color="#3a1d5c"/><stop offset="1" stop-color="#7a2a63"/></linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#g)"/>
+  
+      <circle cx="310" cy="96" r="58" fill="#ffe6b0" opacity=".92"/>
+      <circle cx="310" cy="96" r="86" fill="none" stroke="#ffe6b0" stroke-opacity=".22" stroke-width="2"/>
+      <circle cx="310" cy="96" r="118" fill="none" stroke="#ffe6b0" stroke-opacity=".12" stroke-width="2"/>
+      <g fill="#ffe6b0" opacity=".75"><circle cx="60" cy="60" r="2.4"/><circle cx="130" cy="100" r="1.8"/><circle cx="205" cy="52" r="2.2"/><circle cx="250" cy="150" r="1.6"/><circle cx="92" cy="170" r="1.5"/><circle cx="360" cy="200" r="1.8"/></g>
+      <g fill="#0b1230" opacity=".9">
+        <rect x="0" y="268" width="52" height="132"/><rect x="58" y="236" width="44" height="164"/><rect x="108" y="280" width="38" height="120"/>
+        <rect x="152" y="214" width="52" height="186"/><rect x="210" y="262" width="42" height="138"/><rect x="258" y="232" width="48" height="168"/>
+        <rect x="312" y="276" width="38" height="124"/><rect x="356" y="244" width="44" height="156"/>
+      </g>
+      <g fill="#ffd27d" opacity=".8"><rect x="8" y="248" width="5" height="7" rx="1"/><rect x="45" y="301" width="5" height="7" rx="1"/><rect x="82" y="354" width="5" height="7" rx="1"/><rect x="119" y="291" width="5" height="7" rx="1"/><rect x="156" y="344" width="5" height="7" rx="1"/><rect x="193" y="281" width="5" height="7" rx="1"/><rect x="230" y="334" width="5" height="7" rx="1"/><rect x="267" y="271" width="5" height="7" rx="1"/><rect x="304" y="324" width="5" height="7" rx="1"/><rect x="341" y="261" width="5" height="7" rx="1"/><rect x="378" y="314" width="5" height="7" rx="1"/><rect x="31" y="251" width="5" height="7" rx="1"/><rect x="68" y="304" width="5" height="7" rx="1"/><rect x="105" y="357" width="5" height="7" rx="1"/><rect x="142" y="294" width="5" height="7" rx="1"/><rect x="179" y="347" width="5" height="7" rx="1"/><rect x="216" y="284" width="5" height="7" rx="1"/><rect x="253" y="337" width="5" height="7" rx="1"/><rect x="290" y="274" width="5" height="7" rx="1"/><rect x="327" y="327" width="5" height="7" rx="1"/><rect x="364" y="264" width="5" height="7" rx="1"/><rect x="17" y="317" width="5" height="7" rx="1"/><rect x="54" y="254" width="5" height="7" rx="1"/><rect x="91" y="307" width="5" height="7" rx="1"/><rect x="128" y="360" width="5" height="7" rx="1"/><rect x="165" y="297" width="5" height="7" rx="1"/></g>
+      <path d="M0 372 C80 340 150 392 230 362 C300 336 350 372 400 352 L400 400 L0 400 Z" fill="#080d24" opacity=".85"/>
+  <rect width="400" height="400" fill="url(#shade)"/>
+  <g font-family="'Microsoft YaHei UI','Microsoft YaHei','PingFang SC',sans-serif" fill="#ffffff">
+    <text x="28" y="342" font-size="30" font-weight="700" letter-spacing="1">凌晨三点的城市</text>
+    <text x="30" y="372" font-size="15" opacity=".82" letter-spacing="2">深夜电台 · 回声音源示例</text>
+  </g>
+</svg>

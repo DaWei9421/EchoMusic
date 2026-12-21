@@ -1,0 +1,14 @@
+# 依赖与构建产物
+node_modules/
+dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+
+# 调试截图与系统文件
+.screenshots/
+*.log
+Thumbs.db
+.DS_Store

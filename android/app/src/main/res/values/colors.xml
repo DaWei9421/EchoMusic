@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="appBg">#F4F4F8</color>
+    <color name="titleBg">#FFFFFF</color>
+    <color name="playerBg">#FFFFFF</color>
+    <color name="accent">#E5384F</color>
+</resources>

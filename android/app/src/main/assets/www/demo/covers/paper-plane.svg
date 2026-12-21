@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#39a0ed"/><stop offset=".55" stop-color="#66d3c8"/><stop offset="1" stop-color="#f7f3a8"/></linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#g)"/>
+  
+      <circle cx="86" cy="84" r="44" fill="#fff4b8" opacity=".95"/>
+      <circle cx="86" cy="84" r="72" fill="#fff4b8" opacity=".22"/>
+      <g fill="#ffffff" opacity=".92">
+        <ellipse cx="280" cy="92" rx="62" ry="24"/><ellipse cx="322" cy="76" rx="38" ry="22"/><ellipse cx="246" cy="102" rx="34" ry="17"/>
+        <ellipse cx="112" cy="204" rx="46" ry="17" opacity=".7"/><ellipse cx="146" cy="192" rx="28" ry="15" opacity=".7"/>
+      </g>
+      <path d="M96 322 C160 286 226 240 318 138" fill="none" stroke="#ffffff" stroke-width="4" stroke-dasharray="3 13" stroke-linecap="round" opacity=".9"/>
+      <g transform="translate(300 118) rotate(-24)">
+        <polygon points="0,0 86,-30 30,26" fill="#ffffff"/><polygon points="0,0 86,-30 22,8" fill="#dff3ff"/><polygon points="22,8 30,26 28,44" fill="#b9e2f7"/>
+      </g>
+      <path d="M0 356 C70 330 140 360 210 346 C280 332 350 356 400 338 L400 400 L0 400 Z" fill="#2c9c8f" opacity=".55"/>
+      <g fill="#ffffff" opacity=".5"><circle cx="60" cy="330" r="3"/><circle cx="340" cy="300" r="2.4"/><circle cx="200" cy="288" r="2"/></g>
+  <rect width="400" height="400" fill="url(#shade)"/>
+  <g font-family="'Microsoft YaHei UI','Microsoft YaHei','PingFang SC',sans-serif" fill="#ffffff">
+    <text x="28" y="342" font-size="30" font-weight="700" letter-spacing="1">纸飞机飞过夏天</text>
+    <text x="30" y="372" font-size="15" opacity=".82" letter-spacing="2">林间雾 · 回声音源示例</text>
+  </g>
+</svg>

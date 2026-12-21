@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1d2e"/><stop offset=".55" stop-color="#2c3550"/><stop offset="1" stop-color="#3f5068"/></linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#g)"/>
+  
+      <g stroke="#9fc4e8" stroke-width="2" stroke-linecap="round" opacity=".38">
+        <line x1="0" y1="0" x2="-16" y2="46"/><line x1="53" y1="29" x2="37" y2="75"/><line x1="106" y1="58" x2="90" y2="104"/><line x1="159" y1="87" x2="143" y2="133"/><line x1="212" y1="116" x2="196" y2="162"/><line x1="265" y1="145" x2="249" y2="191"/><line x1="318" y1="174" x2="302" y2="220"/><line x1="371" y1="203" x2="355" y2="249"/><line x1="24" y1="22" x2="8" y2="68"/><line x1="77" y1="51" x2="61" y2="97"/><line x1="130" y1="80" x2="114" y2="126"/><line x1="183" y1="109" x2="167" y2="155"/><line x1="236" y1="138" x2="220" y2="184"/><line x1="289" y1="167" x2="273" y2="213"/><line x1="342" y1="196" x2="326" y2="242"/><line x1="395" y1="15" x2="379" y2="61"/><line x1="48" y1="44" x2="32" y2="90"/><line x1="101" y1="73" x2="85" y2="119"/><line x1="154" y1="102" x2="138" y2="148"/><line x1="207" y1="131" x2="191" y2="177"/><line x1="260" y1="160" x2="244" y2="206"/><line x1="313" y1="189" x2="297" y2="235"/><line x1="366" y1="8" x2="350" y2="54"/><line x1="19" y1="37" x2="3" y2="83"/><line x1="72" y1="66" x2="56" y2="112"/><line x1="125" y1="95" x2="109" y2="141"/>
+      </g>
+      <rect x="58" y="214" width="284" height="140" rx="10" fill="#131a2b"/>
+      <rect x="72" y="230" width="256" height="52" rx="4" fill="#ffcf7a" opacity=".92"/>
+      <rect x="72" y="292" width="112" height="50" rx="4" fill="#ffe9bd" opacity=".55"/>
+      <rect x="196" y="292" width="62" height="50" rx="4" fill="#8fd3e8" opacity=".45"/>
+      <rect x="268" y="292" width="60" height="50" rx="4" fill="#ffe9bd" opacity=".4"/>
+      <rect x="46" y="206" width="308" height="18" rx="6" fill="#e8724c"/>
+      <rect x="48" y="206" width="19" height="18" fill="#fff3e0" opacity=".85"/><rect x="87" y="206" width="19" height="18" fill="#fff3e0" opacity=".85"/><rect x="126" y="206" width="19" height="18" fill="#fff3e0" opacity=".85"/><rect x="165" y="206" width="19" height="18" fill="#fff3e0" opacity=".85"/><rect x="204" y="206" width="19" height="18" fill="#fff3e0" opacity=".85"/><rect x="243" y="206" width="19" height="18" fill="#fff3e0" opacity=".85"/><rect x="282" y="206" width="19" height="18" fill="#fff3e0" opacity=".85"/><rect x="321" y="206" width="19" height="18" fill="#fff3e0" opacity=".85"/>
+      <rect x="0" y="354" width="400" height="46" fill="#0e1322"/>
+      <ellipse cx="200" cy="370" rx="170" ry="16" fill="#ffcf7a" opacity=".16"/>
+      <rect x="328" y="120" width="6" height="86" fill="#4b5a75"/><circle cx="331" cy="114" r="14" fill="#ffd98a" opacity=".95"/><circle cx="331" cy="114" r="30" fill="#ffd98a" opacity=".18"/>
+  <rect width="400" height="400" fill="url(#shade)"/>
+  <g font-family="'Microsoft YaHei UI','Microsoft YaHei','PingFang SC',sans-serif" fill="#ffffff">
+    <text x="28" y="342" font-size="30" font-weight="700" letter-spacing="1">雨夜便利店</text>
+    <text x="30" y="372" font-size="15" opacity=".82" letter-spacing="2">回声音乐人 · 回声音源示例</text>
+  </g>
+</svg>

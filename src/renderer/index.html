@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob: https: http:; media-src 'self' file: data: blob: https: http:; img-src 'self' echoimg: file: data: blob: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Music</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.9"/><line x1="16.4" y1="16.4" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><polyline points="15 5 8 12 15 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><polyline points="9 5 16 12 9 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 24 24"><rect x="4.5" y="8.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 8.5V6A1.5 1.5 0 0 1 10 4.5h8A1.5 1.5 0 0 1 19.5 6v8a1.5 1.5 0 0 1-1.5 1.5h-2.5" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.8v14.4c0 .8.9 1.3 1.6.9l11-7.2c.6-.4.6-1.4 0-1.8l-11-7.2c-.7-.4-1.6.1-1.6.9z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><rect x="5" y="5" width="2.6" height="14" rx="1" fill="currentColor"/><path d="M19 6.2v11.6c0 .8-.9 1.2-1.5.8L9 12.8c-.6-.4-.6-1.2 0-1.6l8.5-5.8c.6-.4 1.5 0 1.5.8z" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><rect x="16.4" y="5" width="2.6" height="14" rx="1" fill="currentColor"/><path d="M5 6.2v11.6c0 .8.9 1.2 1.5.8L15 12.8c.6-.4.6-1.2 0-1.6L6.5 5.4c-.6-.4-1.5 0-1.5.8z" fill="currentColor"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3C7.2 16.6 3.8 13.6 3.8 9.8a4.4 4.4 0 0 1 8.2-2.2 4.4 4.4 0 0 1 8.2 2.2c0 3.8-3.4 6.8-8.2 10.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+  <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 20.6C7 16.8 3.5 13.7 3.5 9.7a4.6 4.6 0 0 1 8.5-2.4 4.6 4.6 0 0 1 8.5 2.4c0 4-3.5 7.1-8.5 10.9z" fill="currentColor"/></symbol>
+  <symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M12 20.3C7.2 16.6 3.8 13.6 3.8 9.8a4.4 4.4 0 0 1 8.2-2.2 4.4 4.4 0 0 1 8.2 2.2c0 3.8-3.4 6.8-8.2 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6.6 11.6h2.8l1.5-2.8 2.1 5.4 1.5-2.6h2.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 3l3.4 3.4L17 9.8M20.4 6.4H7.2a3.4 3.4 0 0 0-3.4 3.4v1.4M7 21l-3.4-3.4L7 14.2M3.6 17.6h13.2a3.4 3.4 0 0 0 3.4-3.4v-1.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-loop-one" viewBox="0 0 24 24"><path d="M17 3l3.4 3.4L17 9.8M20.4 6.4H7.2a3.4 3.4 0 0 0-3.4 3.4v1.4M7 21l-3.4-3.4L7 14.2M3.6 17.6h13.2a3.4 3.4 0 0 0 3.4-3.4v-1.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="15.4" font-size="8.4" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">1</text></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3.5 6.5h3.2c1.6 0 3 .8 3.9 2.2l3 4.6c.9 1.4 2.3 2.2 3.9 2.2h3.2M17 12.5l3.5 3-3.5 3M3.5 17.5h3.2c1.6 0 3-.8 3.9-2.2l.5-.8M20.5 6.5l-3.5 3M17 3.5l3.5 3-3.5 3M13.3 13.3l1.1 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-order" viewBox="0 0 24 24"><path d="M4 6.5h15M4 12h15M4 17.5h9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M17 15.5l3 2.4-3 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.2h3.4L12.5 5v14l-5.1-4.2H4z" fill="currentColor"/><path d="M15.8 8.6a4.8 4.8 0 0 1 0 6.8M18.4 6.2a8.4 8.4 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.2h3.4L12.5 5v14l-5.1-4.2H4z" fill="currentColor"/><path d="M16 9.4l5 5.2M21 9.4l-5 5.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-lyric" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.4 3.4c-.7.5-1.6 0-1.6-.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 8.6h8M8 12h5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6.5h11M4 11.5h11M4 16.5h7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M15.5 13.6l5 3-5 3z" fill="currentColor"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10.5M7.8 10.8L12 15l4.2-4.2M4.5 19.5h15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.2A2.2 2.2 0 0 1 5.2 5h4l2 2.2h7.6A2.2 2.2 0 0 1 21 9.4v7.4a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 16.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mini" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="11.4" y="11.4" width="7.2" height="5.4" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-eq" viewBox="0 0 24 24"><path d="M7 4.5v15M12 4.5v15M17 4.5v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="7" cy="14.2" r="2.2" fill="currentColor"/><circle cx="12" cy="8.4" r="2.2" fill="currentColor"/><circle cx="17" cy="12.6" r="2.2" fill="currentColor"/></symbol>
+  <symbol id="i-dislike" viewBox="0 0 24 24"><path d="M7 4.5h9.2l2.6 7.4v1.2a1.8 1.8 0 0 1-1.8 1.8h-4.1l.9 4.3a1.2 1.2 0 0 1-1.2 1.5l-1.1-.1L7 14.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><rect x="3.6" y="4.5" width="3.4" height="9.7" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M8 7.8L12 3.8l4 4M5 13.5v5a1.8 1.8 0 0 0 1.8 1.8h10.4a1.8 1.8 0 0 0 1.8-1.8v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v11M8 11.2l4 4 4-4M5 13.5v5a1.8 1.8 0 0 0 1.8 1.8h10.4a1.8 1.8 0 0 0 1.8-1.8v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M4.5 20V4.5M4.5 20H20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="7.6" y="13" width="3" height="5" rx="1" fill="currentColor"/><rect x="12.4" y="9.6" width="3" height="8.4" rx="1" fill="currentColor"/><rect x="17.2" y="6" width="3" height="12" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2.2v11.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.4" cy="17.6" rx="3.1" ry="2.5" fill="currentColor" transform="rotate(-18 6.4 17.6)"/><ellipse cx="16.4" cy="15.2" rx="3.1" ry="2.5" fill="currentColor" transform="rotate(-18 16.4 15.2)"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2.2v11.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.4" cy="17.6" rx="3.1" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-18 6.4 17.6)"/><ellipse cx="16.4" cy="15.2" rx="3.1" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-18 16.4 15.2)"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.2V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 5.2a6.8 6.8 0 0 1 6.4 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3.5V8M15 3.5V8M6.5 8h11v3.2a5.5 5.5 0 0 1-11 0zM12 16.7v3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.2 7V4.8h5.6V7M6.4 7l.9 12.2h9.4L17.6 7M10 10.8v5.2M14 10.8v5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4.2L19.6 8.6a1.5 1.5 0 0 0 0-2.1l-2.1-2.1a1.5 1.5 0 0 0-2.1 0L4 15.8zM13.6 6.2l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.6 12a7.6 7.6 0 1 1-2.2-5.4M19.8 4.2v4.6h-4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5 12.6 10 17.6 19 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><polyline points="6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><polyline points="9.5 6 15.5 12 9.5 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 20h7M12 16.5V20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16.5V20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M10 12.6V8.4l4-.9v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.2" cy="12.8" r="1.1" fill="currentColor"/><circle cx="13.2" cy="11.8" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.6L21.4 20H2.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.4v4.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="3.8" ry="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 9.4h16.4M3.8 14.6h16.4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6.5h12M8 12h12M8 17.5h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="4.2" cy="6.5" r="1.2" fill="currentColor"/><circle cx="4.2" cy="12" r="1.2" fill="currentColor"/><circle cx="4.2" cy="17.5" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6h12M4 11h12M4 16h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M14.5 16.2a2.4 2.4 0 1 0 2.4 2.4V14l3.6-.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14.4" cy="18.6" r="2.2" fill="currentColor"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1z" fill="currentColor"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.4c0 4.4-3 8-7.5 9.8-4.5-1.8-7.5-5.4-7.5-9.8V5.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><polyline points="8.6 12 11.2 14.6 15.6 9.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.4 4.4 0 0 0 6.2 0l3-3a4.4 4.4 0 0 0-6.2-6.2l-1.2 1.2M14 10a4.4 4.4 0 0 0-6.2 0l-3 3a4.4 4.4 0 0 0 6.2 6.2l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+</svg>
+
+<div id="app">
+  <header id="titlebar">
+    <div class="brand">
+      <span class="brand-logo"><svg class="icon"><use href="#i-note"/></svg></span>
+      <span class="brand-name">Music</span>
+      <span class="brand-tag">黑胶音乐</span>
+    </div>
+    <div class="nav-history">
+      <button id="nav-back" class="tb-btn" title="后退"><svg class="icon"><use href="#i-back"/></svg></button>
+      <button id="nav-fwd" class="tb-btn" title="前进"><svg class="icon"><use href="#i-forward"/></svg></button>
+    </div>
+    <div class="search-wrap">
+      <div class="search-box" id="search-box">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <input id="search-input" type="text" placeholder="搜索歌曲、歌手、专辑" autocomplete="off" spellcheck="false" maxlength="60">
+        <button id="search-clear" class="search-clear" hidden title="清空"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <div class="tb-spacer"></div>
+    <div class="win-controls">
+      <button id="win-min" class="win-btn" title="最小化"><svg class="icon"><use href="#i-min"/></svg></button>
+      <button id="win-max" class="win-btn" title="最大化"><svg class="icon"><use href="#i-max"/></svg></button>
+      <button id="win-close" class="win-btn close" title="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside id="sidebar">
+      <nav class="side-scroll">
+        <div class="side-item" data-nav="discover"><svg class="icon"><use href="#i-disc"/></svg><span>发现音乐</span></div>
+        <div class="side-label">我的音乐</div>
+        <div class="side-item" data-nav="liked"><svg class="icon"><use href="#i-heart"/></svg><span>我喜欢的音乐</span></div>
+        <div class="side-item" data-nav="local"><svg class="icon"><use href="#i-folder"/></svg><span>本地与下载</span></div>
+        <div class="side-item" data-nav="recent"><svg class="icon"><use href="#i-clock"/></svg><span>最近播放</span></div>
+        <div class="side-label row"><span>创建的歌单</span><button class="side-add" id="btn-new-playlist" title="新建歌单"><svg class="icon"><use href="#i-plus"/></svg></button></div>
+        <div id="side-playlists" class="side-playlists"></div>
+      </nav>
+      <div class="side-bottom">
+        <div class="side-item" data-nav="sources"><svg class="icon"><use href="#i-plug"/></svg><span>自定义源</span><em class="side-badge" id="side-source-count"></em></div>
+        <div class="side-item" data-nav="settings"><svg class="icon"><use href="#i-gear"/></svg><span>设置</span></div>
+      </div>
+    </aside>
+    <main id="view"></main>
+  </div>
+
+  <footer id="playerbar">
+    <div class="pb-left">
+      <div class="pb-cover" id="pb-cover" title="打开歌词页">
+        <img id="pb-cover-img" alt="" hidden>
+        <span class="pb-cover-ph"><svg class="icon"><use href="#i-note"/></svg></span>
+      </div>
+      <div class="pb-info">
+        <div class="pb-title-row"><span class="pb-title" id="pb-title">未在播放</span><span class="pb-src" id="pb-src"></span></div>
+        <div class="pb-artist" id="pb-artist">挑一首歌，开始播放</div>
+      </div>
+      <button class="icon-btn like-btn" id="pb-like" title="喜欢"><svg class="icon"><use href="#i-heart"/></svg></button>
+    </div>
+    <div class="pb-center">
+      <div class="pb-controls">
+        <button class="icon-btn" id="pb-mode" title="列表循环"><svg class="icon"><use href="#i-loop"/></svg></button>
+        <button class="icon-btn" id="pb-prev" title="上一首"><svg class="icon"><use href="#i-prev"/></svg></button>
+        <button class="pb-play" id="pb-play" title="播放"><svg class="icon"><use href="#i-play"/></svg></button>
+        <button class="icon-btn" id="pb-next" title="下一首"><svg class="icon"><use href="#i-next"/></svg></button>
+        <button class="icon-btn heart-mode" id="pb-heart" title="心动模式"><svg class="icon"><use href="#i-heart-pulse"/></svg></button>
+        <button class="icon-btn lyric-toggle" id="pb-lyric-btn" title="歌词">词</button>
+      </div>
+      <div class="pb-progress">
+        <span class="pb-time" id="pb-cur">00:00</span>
+        <div class="slider" id="pb-prog"><div class="slider-track"><div class="slider-buf"></div><div class="slider-fill"></div></div><div class="slider-thumb"></div></div>
+        <span class="pb-time" id="pb-dur">00:00</span>
+      </div>
+    </div>
+    <div class="pb-right">
+      <button class="icon-btn" id="pb-volume" title="静音"><svg class="icon"><use href="#i-volume"/></svg></button>
+      <div class="slider vol" id="pb-vol"><div class="slider-track"><div class="slider-fill"></div></div><div class="slider-thumb"></div></div>
+      <button class="icon-btn" id="pb-desk" title="桌面歌词"><svg class="icon"><use href="#i-desktop"/></svg></button>
+      <button class="icon-btn" id="pb-mini" title="迷你模式"><svg class="icon"><use href="#i-mini"/></svg></button>
+      <button class="icon-btn" id="pb-queue-btn" title="播放列表"><svg class="icon"><use href="#i-queue"/></svg></button>
+    </div>
+  </footer>
+
+  <div id="queue-drawer">
+    <div class="qd-head">
+      <span class="qd-title">播放列表 <em id="qd-count">0</em></span>
+      <div class="qd-actions">
+        <button id="qd-clear" class="link-btn">清空</button>
+        <button id="qd-close" class="icon-btn" title="收起"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <div id="qd-list" class="qd-list"></div>
+  </div>
+
+  <div id="lyric-page">
+    <div class="lp-bg" id="lp-bg"></div>
+    <div class="lp-mask"></div>
+    <div class="lp-top">
+      <button id="lp-close" class="lp-icon-btn" title="收起歌词页"><svg class="icon"><use href="#i-down"/></svg></button>
+      <label class="lp-desk-toggle" title="在桌面显示悬浮歌词"><svg class="icon"><use href="#i-desktop"/></svg><span>桌面歌词</span><input type="checkbox" id="lp-desk"><i class="switch-ui"></i></label>
+      <button id="lp-search" class="lp-icon-btn" title="搜索并匹配歌词"><svg class="icon"><use href="#i-search"/></svg></button>
+    </div>
+    <div class="lp-content">
+      <div class="lp-left">
+        <div class="lp-disc-wrap">
+          <div class="lp-glow"></div>
+          <div class="lp-disc" id="lp-disc"><img id="lp-cover" alt=""><span class="lp-disc-ph"><svg class="icon"><use href="#i-note"/></svg></span></div>
+          <div class="lp-stylus"><i></i></div>
+        </div>
+        <div class="lp-title" id="lp-title">未在播放</div>
+        <div class="lp-artist" id="lp-artist">挑一首歌，开始播放</div>
+        <div class="lp-controls">
+          <button id="lp-prev" class="lp-ctrl" title="上一首"><svg class="icon"><use href="#i-prev"/></svg></button>
+          <button id="lp-play" class="lp-ctrl main" title="播放/暂停"><svg class="icon"><use href="#i-play"/></svg></button>
+          <button id="lp-next" class="lp-ctrl" title="下一首"><svg class="icon"><use href="#i-next"/></svg></button>
+        </div>
+      </div>
+      <div class="lp-right" id="lp-right">
+        <div class="lp-lyrics" id="lp-lyrics"><div class="lp-inner" id="lp-inner"></div></div>
+        <div class="lp-empty" id="lp-empty" hidden>
+          <div class="lp-empty-icon"><svg class="icon"><use href="#i-lyric"/></svg></div>
+          <div class="lp-empty-title">暂无歌词</div>
+          <div class="lp-empty-sub">纯音乐，请静心聆听</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="ctx-root"></div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script src="js/echo-mobile.js"></script>
+<script src="js/echo-sources-mobile.js"></script>
+<script src="js/util.js"></script>
+<script src="js/lyric.js"></script>
+<script src="js/state.js"></script>
+<script src="js/player.js"></script>
+<script src="js/views.js"></script>
+<script src="js/views-pages.js"></script>
+<script src="js/views-admin.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

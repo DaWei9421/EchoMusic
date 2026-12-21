@@ -1,0 +1,392 @@
+/* 视图核心：路由分发、曲目表、右键菜单、添加到歌单、下载 */
+(function () {
+  'use strict';
+  window.E = window.E || {};
+  const U = E.util, St = E.state, P = E.player, S = St.S;
+  const { esc, icon } = U;
+
+  const V = (E.views = {
+    pages: {},
+    viewEl: null,
+    route: null,
+    token: 0,
+    demoCache: null,
+    demoPromise: null,
+    sourcesCache: null,
+    scan: null,
+    download: null,
+    search: { q: '', platform: '' },
+  });
+
+  V.init = function () { V.viewEl = document.getElementById('view'); };
+
+  V.loadDemo = function (force) {
+    if (V.demoCache && !force) return Promise.resolve(V.demoCache);
+    if (V.demoPromise && !force) return V.demoPromise;
+    V.demoPromise = window.echoAPI.invoke('sources:search', { platform: 'demo', keyword: '', limit: 50 })
+      .then(res => {
+        V.demoPromise = null;
+        V.demoCache = (res && res.ok && Array.isArray(res.list)) ? res.list : [];
+        return V.demoCache;
+      })
+      .catch(() => { V.demoPromise = null; V.demoCache = V.demoCache || []; return V.demoCache; });
+    return V.demoPromise;
+  };
+
+  V.getSources = async function (force) {
+    if (!force && V.sourcesCache) return V.sourcesCache;
+    try {
+      const list = await window.echoAPI.invoke('sources:list');
+      V.sourcesCache = Array.isArray(list) ? list : [];
+    } catch (e) {
+      V.sourcesCache = V.sourcesCache || [];
+    }
+    return V.sourcesCache;
+  };
+
+  V.getPlatforms = async function () {
+    const ids = ['wy', 'demo'];
+    const list = await V.getSources();
+    list.forEach(r => {
+      if (!r.enabled || !r.platforms) return;
+      Object.keys(r.platforms).forEach(k => { if (!ids.includes(k)) ids.push(k); });
+    });
+    return ids.map(id => ({ id, name: U.srcName(id) }));
+  };
+
+  V.emptyHtml = function (iconName, title, sub, extra) {
+    return '<div class="empty"><div class="empty-icon">' + icon(iconName) + '</div>' +
+      '<div class="empty-title">' + esc(title) + '</div>' +
+      (sub ? '<div class="empty-sub">' + esc(sub) + '</div>' : '') +
+      (extra || '') + '</div>';
+  };
+
+  V.isCurrent = function (token) { return token === V.token; };
+
+  V.render = async function (route) {
+    if (!V.viewEl) V.init();
+    const el = V.viewEl;
+    const my = ++V.token;
+    V.route = route;
+    const page = V.pages[route.name] || V.pages.discover;
+    el.scrollTop = 0;
+    try {
+      await page(el, route.params || {}, my);
+    } catch (e) {
+      if (my !== V.token) return;
+      console.error('[view]', e);
+      el.innerHTML = '<div class="view-inner">' + V.emptyHtml('warn', '页面加载出错', (e && e.message) || String(e)) + '</div>';
+    }
+  };
+
+  V.rerender = function () { return V.route ? V.render(V.route) : Promise.resolve(); };
+
+  /* 同步列表高亮 / 播放动效 */
+  V.updateActive = function () {
+    const cur = P.getCurrent();
+    const playing = P.isPlaying();
+    document.querySelectorAll('#view .track-row, #view .duo-item').forEach(row => {
+      const on = !!cur && row.dataset.key === cur.key;
+      row.classList.toggle('active', on);
+      row.classList.toggle('playing', on && playing);
+    });
+    const hero = document.querySelector('#view .hero-art');
+    if (hero) hero.classList.toggle('playing', playing);
+  };
+
+  /* 同步喜欢按钮外观 */
+  V.updateLikes = function () {
+    document.querySelectorAll('#view .track-row, #view .duo-item').forEach(row => {
+      const btn = row.querySelector('.like-btn');
+      if (!btn) return;
+      const liked = St.isLiked(row.dataset.key);
+      btn.classList.toggle('liked', liked);
+      btn.innerHTML = icon(liked ? 'heart-fill' : 'heart');
+      btn.title = liked ? '取消喜欢' : '喜欢';
+    });
+  };
+
+  V.onScanProgress = function (info) {
+    V.scan = info || null;
+    const t = document.getElementById('scan-text');
+    const f = document.getElementById('scan-fill');
+    if (t) t.textContent = info ? ('正在扫描 (' + info.current + '/' + info.total + ')：' + (info.file || '')) : '扫描完成';
+    if (f) f.style.width = info && info.total ? Math.round((info.current / info.total) * 100) + '%' : (info ? '0%' : '100%');
+  };
+
+  /* 列表通用操作按钮（播放全部 / 随机播放） */
+
+  /* ---------- 曲目表 ---------- */
+  V.trackTableHtml = function (tracks, opts) {
+    opts = opts || {};
+    const cur = P.getCurrent();
+    const playing = P.isPlaying();
+    const rows = tracks.map((t, i) => {
+      const liked = St.isLiked(t.key);
+      const active = !!cur && cur.key === t.key;
+      const tags = (opts.hideSource ? '' : U.srcBadge(t.source)) + (t.source === 'local' && t.format ? '<span class="tr-fmt">' + esc(t.format) + '</span>' : '') +
+        (t.reason ? '<span class="reason-tag" title="推荐理由">' + icon('spark') + esc(t.reason) + '</span>' : '');
+      return '<div class="track-row' + (active ? ' active' : '') + (active && playing ? ' playing' : '') + '" data-key="' + esc(t.key) + '" data-idx="' + i + '">' +
+        '<div class="tr-idx">' +
+          '<span class="tr-num">' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="tr-play">' + icon('play', 'use-play') + icon('pause', 'use-pause') + '</span>' +
+          '<span class="eq"><i></i><i></i><i></i></span>' +
+        '</div>' +
+        '<div class="tr-main">' +
+          '<div class="tr-cover"><img src="' + esc(U.trackCover(t)) + '" alt="" draggable="false" loading="lazy"></div>' +
+          '<div class="tr-title-wrap"><div class="tr-name" title="' + esc(t.name) + '">' + esc(t.name) + '</div><div class="tr-tags">' + tags + '</div></div>' +
+        '</div>' +
+        '<div class="tr-artist" title="' + esc(t.artist) + '">' + esc(t.artist) + '</div>' +
+        '<div class="tr-album" title="' + esc(t.album || '') + '">' + esc(t.album || '—') + '</div>' +
+        '<div class="tr-dur">' + (t.duration ? U.fmtTime(t.duration) : '--:--') + '</div>' +
+        '<div class="tr-actions">' +
+          '<button class="icon-btn like-btn' + (liked ? ' liked' : '') + '" data-act="like" title="' + (liked ? '取消喜欢' : '喜欢') + '">' + icon(liked ? 'heart-fill' : 'heart') + '</button>' +
+          '<button class="icon-btn dislike-btn' + (St.isDisliked(t.key) ? ' on' : '') + '" data-act="dislike" title="不感兴趣（减少同类推荐）">' + icon('dislike') + '</button>' +
+          '<button class="icon-btn" data-act="next" title="下一首播放">' + icon('plus') + '</button>' +
+          '<button class="icon-btn" data-act="more" title="更多">' + icon('more') + '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    return '<div class="track-table"><div class="tt-head">' +
+      '<div class="tt-col-idx">#</div><div>标题</div><div>歌手</div><div class="tt-col-album">专辑</div><div>时长</div><div class="tt-col-actions">操作</div>' +
+      '</div>' + rows + '</div>';
+  };
+
+  V.wireTrackTable = function (table, tracks, opts) {
+    if (!table) return;
+    opts = opts || {};
+    table.addEventListener('click', e => {
+      const row = e.target.closest('.track-row');
+      if (!row) return;
+      const idx = Number(row.dataset.idx);
+      const t = tracks[idx];
+      if (!t) return;
+      const btn = e.target.closest('[data-act]');
+      if (btn) {
+        const act = btn.dataset.act;
+        if (act === 'like') {
+          const liked = St.toggleLike(t);
+          U.toast(liked ? '已添加到我喜欢的音乐' : '已取消喜欢', liked ? 'success' : 'info', 1400);
+          return;
+        }
+        if (act === 'next') { P.enqueueNext(t); return; }
+        if (act === 'dislike') {
+          const d = St.toggleDislike(t);
+          row.querySelectorAll('.dislike-btn').forEach(b => b.classList.toggle('on', d));
+          U.toast(d ? '已标记「不感兴趣」，之后会减少同类推荐' : '已取消「不感兴趣」标记', d ? 'info' : 'info', 1600);
+          return;
+        }
+        if (act === 'more') {
+          const r = btn.getBoundingClientRect();
+          V.openTrackMenu(r.right - 180, r.bottom + 4, t, tracks, idx, opts);
+          return;
+        }
+      }
+      P.playList(tracks, idx);
+    });
+    table.addEventListener('contextmenu', e => {
+      const row = e.target.closest('.track-row');
+      if (!row) return;
+      e.preventDefault();
+      const idx = Number(row.dataset.idx);
+      const t = tracks[idx];
+      if (t) V.openTrackMenu(e.clientX, e.clientY, t, tracks, idx, opts);
+    });
+  };
+
+  V.listActionsHtml = function (list, opts) {
+    opts = opts || {};
+    if (!list.length) return '';
+    return '<button class="btn primary" data-list-act="play-all">' + icon('play') + '播放全部</button>' +
+      '<button class="btn ghost" data-list-act="play-shuffle">' + icon('shuffle') + '随机播放</button>';
+  };
+
+  V.wireListActions = function (root, list, opts) {
+    if (!root) return;
+    root.addEventListener('click', e => {
+      const btn = e.target.closest('[data-list-act]');
+      if (!btn || !list.length) return;
+      if (btn.dataset.listAct === 'play-all') { P.playList(list, 0, { restart: true }); return; }
+      if (btn.dataset.listAct === 'play-shuffle') {
+        if (S.settings.mode !== 'shuffle') { S.settings.mode = 'shuffle'; St.save(); St.emit('mode'); }
+        const start = Math.floor(Math.random() * list.length);
+        P.playList(list, start, { restart: true });
+      }
+    });
+  };
+
+  /* ---------- 右键菜单 ---------- */
+  V.openTrackMenu = function (x, y, track, list, index, opts) {
+    opts = opts || {};
+    const liked = St.isLiked(track.key);
+    const items = [
+      { label: '立即播放', icon: 'play', onClick: () => P.playList(list || [track], index || 0, { restart: true }) },
+      { label: '下一首播放', icon: 'plus', onClick: () => P.enqueueNext(track) },
+      { type: 'sep' },
+      { label: liked ? '取消喜欢' : '喜欢', icon: liked ? 'heart-fill' : 'heart', onClick: () => St.toggleLike(track) },
+      { label: St.isDisliked(track.key) ? '取消「不感兴趣」' : '不感兴趣（减少同类推荐）', icon: 'dislike', onClick: () => {
+        const d = St.toggleDislike(track);
+        U.toast(d ? '已标记「不感兴趣」，之后会减少同类推荐' : '已取消「不感兴趣」标记', 'info', 1600);
+      } },
+      { label: '添加到歌单', icon: 'playlist', onClick: () => V.openAddToPlaylist(track) },
+      { label: '下载', icon: 'download', onClick: () => V.openDownloadDialog(track) },
+    ];
+    if (track.localPath) {
+      items.push({ type: 'sep' }, { label: '在文件夹中显示', icon: 'folder', onClick: () => window.echoAPI.invoke('shell:showItem', track.localPath) });
+    }
+    if (typeof opts.onRemove === 'function') {
+      items.push({ type: 'sep' }, { label: opts.removeLabel || '从歌单中移除', icon: 'trash', danger: true, onClick: () => opts.onRemove(track) });
+    }
+    U.contextMenu(x, y, items);
+  };
+
+  /* ---------- 添加到歌单 ---------- */
+  V.openAddToPlaylist = function (track) {
+    const listHtml = S.playlists.map(p =>
+      '<div class="pl-mini-item" data-id="' + esc(p.id) + '">' + icon('playlist') + '<span>' + esc(p.name) + '</span><em class="pl-mini-count">' + p.tracks.length + ' 首</em></div>'
+    ).join('');
+    const body = '<div class="pl-mini-list" id="pl-pick-list">' + listHtml +
+      '<div class="pl-mini-item" data-new="1">' + icon('plus') + '<span class="pl-mini-new">新建歌单并添加</span></div></div>';
+    U.openModal({
+      title: '添加到歌单', icon: 'playlist', body,
+      onMount: (b, close) => {
+        b.addEventListener('click', async e => {
+          const item = e.target.closest('.pl-mini-item');
+          if (!item) return;
+          if (item.dataset.new) {
+            const name = await U.promptDialog({ title: '新建歌单', label: '歌单名称', placeholder: '例如：深夜单曲循环', okText: '创建', icon: 'playlist' });
+            if (!name) return;
+            const pl = St.createPlaylist(name);
+            St.playlistAdd(pl.id, track);
+            U.toast('已添加到歌单「' + pl.name + '」', 'success');
+            close();
+            return;
+          }
+          const id = item.dataset.id;
+          const r = St.playlistAdd(id, track);
+          const pl = S.playlists.find(p => p.id === id);
+          if (r === 'ok') U.toast('已添加到歌单「' + (pl ? pl.name : '') + '」', 'success');
+          else if (r === 'dup') U.toast('这首歌已在该歌单中', 'info');
+          else U.toast('歌单不存在', 'error');
+          close();
+        });
+      },
+    });
+  };
+
+  /* ---------- 下载 ---------- */
+  V.onDownloadProgress = function (p) {
+    const st = V.download;
+    if (!st || !p) return;
+    st.received = p.received || 0;
+    st.total = p.total || 0;
+    const fill = document.getElementById('dl-fill');
+    const pct = document.getElementById('dl-pct');
+    const txt = document.getElementById('dl-state');
+    const pctNum = st.total ? Math.min(100, Math.round((st.received / st.total) * 100)) : 0;
+    if (fill) fill.style.width = (st.total ? pctNum : 100) + '%';
+    if (fill) fill.classList.toggle('indeterminate', !st.total);
+    if (pct) pct.textContent = st.total ? pctNum + '%' : U.fmtBytes(st.received);
+    if (txt) txt.textContent = st.total ? '正在下载… ' + U.fmtBytes(st.received) + ' / ' + U.fmtBytes(st.total) : '正在下载…';
+  };
+
+  V.openDownloadDialog = function (track) {
+    const q0 = S.settings.downloadQuality || '320k';
+    const info = (E.app && E.app.info) || {};
+    const dir0 = S.settings.downloadDir || info.defaultDownloadDir || '';
+    const body =
+      '<div class="dl-track">' +
+        '<img src="' + esc(U.trackCover(track)) + '" alt="">' +
+        '<div class="dl-track-info"><div class="dl-track-name">' + esc(track.name) + '</div><div class="dl-track-artist">' + esc(track.artist) + (track.album ? ' · ' + esc(track.album) : '') + '</div></div>' +
+      '</div>' +
+      '<span class="m-label">下载音质</span>' +
+      '<div class="pick-list" id="dl-quality">' +
+        St.QUALITIES.map(x =>
+          '<label class="pick-item' + (x.id === q0 ? ' active' : '') + '" data-q="' + x.id + '">' +
+            '<input type="radio" name="dlq" value="' + x.id + '"' + (x.id === q0 ? ' checked' : '') + '>' +
+            '<span class="pick-radio"></span>' +
+            '<div class="pick-text"><div class="pick-name">' + esc(x.label) + '<span class="q-tag">' + (x.id === 'flac' ? 'FLAC' : x.id.toUpperCase()) + '</span></div><div class="pick-desc">' + esc(x.desc) + '</div></div>' +
+          '</label>'
+        ).join('') +
+      '</div>' +
+      '<span class="m-label">保存到</span>' +
+      '<div class="field-row"><input class="input" id="dl-dir" readonly value="' + esc(dir0) + '"><button class="btn ghost" id="dl-pick-dir" type="button">更改</button></div>' +
+      '<div class="dl-progress" id="dl-progress" hidden><div class="dl-bar"><div class="dl-fill" id="dl-fill"></div></div><div class="dl-status"><span id="dl-state">准备中…</span><span id="dl-pct">0%</span></div></div>' +
+      '<div id="dl-result"></div>';
+
+    U.openModal({
+      title: '下载歌曲', icon: 'download', body, wide: true, sticky: true,
+      actions: [
+        { label: '关闭', onClick: () => { V.download = null; } },
+        {
+          label: '开始下载', kind: 'primary', closeAfter: false,
+          onClick: async (close, mask, btn) => {
+            const dir = (mask.querySelector('#dl-dir').value || '').trim();
+            const activePick = mask.querySelector('#dl-quality .pick-item.active');
+            const quality = (activePick && activePick.dataset.q) || q0;
+            const resultEl = mask.querySelector('#dl-result');
+            if (!dir) { U.toast('请先选择保存目录', 'error'); return false; }
+            const st = { received: 0, total: 0 };
+            V.download = st;
+            mask.querySelector('#dl-progress').hidden = false;
+            resultEl.innerHTML = '';
+            btn.textContent = '下载中…';
+            btn.disabled = true;
+            try {
+              let url = null;
+              if ((track.source === 'local' || track.source === 'demo') && track.url) url = track.url;
+              if (!url) {
+                const res = await window.echoAPI.invoke('sources:resolveUrl', { platform: track.source, info: track.info || { id: track.id, songmid: track.id }, quality });
+                if (!res || !res.ok || !res.url) throw new Error((res && res.error) || '无法解析下载地址');
+                url = res.url;
+              }
+              const fileName = U.sanitizeFileName(track.artist + ' - ' + track.name);
+              const r = await window.echoAPI.invoke('download:start', { url, destDir: dir, fileName });
+              if (!r || !r.ok) throw new Error((r && r.error) || '下载失败');
+              let item = null;
+              try { item = await window.echoAPI.invoke('local:read', r.path); } catch (e) { item = null; }
+              if (item) {
+                item.addedAt = Date.now();
+                if (!S.downloads.some(x => x.localPath === item.localPath)) S.downloads.unshift(St.slim(item));
+                else { const i = S.downloads.findIndex(x => x.localPath === item.localPath); S.downloads[i] = St.slim(item); }
+                St.save();
+              }
+              V.download = null;
+              U.toast('下载完成：' + (item ? item.name : track.name), 'success');
+              resultEl.innerHTML = '<div class="dl-result ok">' + icon('check') + '<div class="dl-ok-text"><b>下载完成</b><span>' + esc(r.path) + '</span></div>' +
+                '<button class="btn sm ghost" id="dl-open-dir" type="button">打开文件夹</button></div>';
+              const openBtn = resultEl.querySelector('#dl-open-dir');
+              if (openBtn) openBtn.addEventListener('click', () => window.echoAPI.invoke('shell:showItem', r.path));
+              btn.textContent = '再次下载';
+              btn.disabled = false;
+            } catch (e) {
+              V.download = null;
+              const msg = (e && e.message) || String(e);
+              resultEl.innerHTML = '<div class="dl-result err">' + icon('warn') + '<div class="dl-ok-text"><b>下载失败</b><span>' + esc(msg) + '</span></div></div>';
+              btn.textContent = '重试';
+              btn.disabled = false;
+            }
+            return false;
+          },
+        },
+      ],
+      onMount: (b, close, mask) => {
+        const qBox = mask.querySelector('#dl-quality');
+        if (qBox) qBox.addEventListener('click', e => {
+          const item = e.target.closest('.pick-item');
+          if (!item) return;
+          qBox.querySelectorAll('.pick-item').forEach(x => x.classList.remove('active'));
+          item.classList.add('active');
+          const radio = item.querySelector('input');
+          if (radio) radio.checked = true;
+        });
+        const pickBtn = mask.querySelector('#dl-pick-dir');
+        if (pickBtn) pickBtn.addEventListener('click', async () => {
+          const dir = await window.echoAPI.invoke('dialog:pickFolder', { title: '选择下载保存目录', defaultPath: mask.querySelector('#dl-dir').value || undefined });
+          if (dir) mask.querySelector('#dl-dir').value = dir;
+        });
+      },
+      onClose: () => { V.download = null; },
+    });
+  };
+})();

@@ -1,0 +1,151 @@
+/* Music 安卓端（手机竖屏）界面适配：仅由 echo-mobile.js 在 WebView 中加载 */
+html.mobile, html.mobile body { height: 100%; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+html.mobile body { font-size: 14px; overscroll-behavior: none; }
+html.mobile input, html.mobile textarea, html.mobile select { font-size: 16px; }
+html.mobile ::-webkit-scrollbar { width: 0; height: 0; }
+
+/* 顶栏 */
+html.mobile #titlebar { height: 52px; gap: 8px; padding: 0 10px; }
+html.mobile .brand { min-width: 0; gap: 7px; }
+html.mobile .brand-logo { width: 28px; height: 28px; border-radius: 8px; }
+html.mobile .brand-logo .icon { width: 17px; height: 17px; }
+html.mobile .brand-name { font-size: 15px; }
+html.mobile .brand-tag, html.mobile .win-controls, html.mobile .tb-spacer, html.mobile .nav-history { display: none !important; }
+html.mobile .search-wrap { flex: 1; min-width: 0; }
+html.mobile .search-box { width: 100%; height: 34px; }
+html.mobile .search-box input { font-size: 14px; }
+
+/* 侧栏改为顶部横向导航条 */
+html.mobile .shell { flex-direction: column; }
+html.mobile #sidebar {
+  width: 100%; height: auto; flex: none; flex-direction: row; align-items: center; gap: 2px;
+  padding: 4px 6px; overflow-x: auto; overflow-y: hidden; border-right: none;
+  border-bottom: 1px solid var(--border-2); background: var(--panel); -webkit-overflow-scrolling: touch;
+}
+html.mobile .side-scroll { flex: none; flex-direction: row; align-items: center; gap: 2px; overflow: visible; min-height: 0; }
+html.mobile .side-label:not(.row) { display: none; }
+html.mobile .side-label.row { flex: none; padding: 0 2px 0 6px; margin: 0; }
+html.mobile .side-label.row > span { display: none; }
+html.mobile .side-add { width: 30px; height: 30px; border-radius: 50%; background: var(--bg-3); color: var(--text-2); }
+html.mobile .side-playlists { flex-direction: row; align-items: center; gap: 2px; }
+html.mobile .side-bottom { flex: none; flex-direction: row; align-items: center; gap: 2px; padding: 0; border-top: none; }
+html.mobile .side-item { flex: none; height: 34px; padding: 0 11px; gap: 6px; border-radius: 17px; font-size: 12.5px; }
+html.mobile .side-item .icon { width: 15px; height: 15px; }
+html.mobile .side-item span { flex: none; }
+html.mobile .side-badge { min-width: 15px; height: 15px; padding: 0 4px; font-size: 10px; }
+html.mobile .side-pl { flex: none; height: 34px; padding: 0 10px 0 6px; gap: 6px; border-radius: 17px; }
+html.mobile .side-pl span { flex: none; max-width: 110px; font-size: 12.5px; }
+html.mobile .side-pl-cover { width: 22px; height: 22px; border-radius: 50%; }
+html.mobile .side-empty { display: none; }
+
+/* 内容区 */
+html.mobile #view { -webkit-overflow-scrolling: touch; scroll-behavior: auto; }
+html.mobile .view-inner { padding: 14px 14px 28px; }
+html.mobile .page-head { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 14px; }
+html.mobile .page-title { font-size: 19px; }
+html.mobile .page-sub { font-size: 12px; }
+html.mobile .page-actions { flex-wrap: wrap; gap: 8px; }
+html.mobile .section { margin-bottom: 22px; }
+html.mobile .section-head { margin-bottom: 10px; }
+html.mobile .section-title { font-size: 16px; }
+
+/* 发现页 Hero */
+html.mobile .hero { padding: 20px 18px; min-height: 0; margin-bottom: 20px; border-radius: 16px; }
+html.mobile .hero-title { font-size: 22px; }
+html.mobile .hero-desc { font-size: 12.5px; margin-bottom: 14px; }
+html.mobile .hero-art { display: none; }
+html.mobile .hero-actions { flex-wrap: wrap; gap: 8px; }
+html.mobile .pl-grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px 12px; }
+html.mobile .duo-grid { grid-template-columns: 1fr; gap: 2px; }
+html.mobile .reco-tab { height: 32px; padding: 0 13px; font-size: 12.5px; }
+html.mobile .reco-tabs { gap: 6px; }
+html.mobile .reco-desc { font-size: 12px; }
+html.mobile .heart-banner { padding: 12px 14px; gap: 10px; }
+
+/* 曲目表：只保留 序号 / 歌曲 / 操作 */
+html.mobile .tt-head { display: none; }
+html.mobile .track-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; padding: 0 4px; height: 60px; }
+html.mobile .tr-main { gap: 10px; }
+html.mobile .tr-cover { width: 42px; height: 42px; }
+html.mobile .tr-name { font-size: 13.5px; }
+html.mobile .tr-artist { font-size: 12px; }
+html.mobile .tr-album, html.mobile .tr-dur { display: none; }
+html.mobile .tr-tags { overflow: hidden; }
+html.mobile .tr-actions { opacity: 1; gap: 0; }
+html.mobile .tr-actions .icon-btn { width: 32px; height: 32px; }
+html.mobile .track-row:hover .tr-num { display: grid; }
+html.mobile .track-row:hover .tr-play { display: none; }
+html.mobile .track-row.active .tr-play { display: grid; }
+html.mobile .track-row.active.playing .tr-play { display: none; }
+html.mobile .list-actions { flex-wrap: wrap; gap: 6px; }
+html.mobile .list-tabs { flex-wrap: wrap; gap: 6px; }
+html.mobile .scan-bar { flex-wrap: wrap; }
+
+/* 底部播放条：两行布局 */
+html.mobile { --player-h: auto; }
+html.mobile #playerbar {
+  height: auto; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 16px rgba(15, 15, 30, .12);
+}
+html.mobile .pb-left { flex: 1 1 0; width: auto; min-width: 0; max-width: none; gap: 9px; }
+html.mobile .pb-cover { width: 42px; height: 42px; border-radius: 9px; }
+html.mobile .pb-cover:hover { transform: none; }
+html.mobile .pb-title { font-size: 13.5px; }
+html.mobile .pb-artist { font-size: 11.5px; margin-top: 2px; }
+html.mobile .pb-left .like-btn { margin-right: 0; }
+html.mobile .pb-right { order: 2; flex: none; width: auto; min-width: 0; max-width: none; gap: 0; }
+html.mobile #pb-desk, html.mobile #pb-mini, html.mobile #pb-volume, html.mobile #pb-vol { display: none !important; }
+html.mobile .pb-center { order: 3; flex: 1 0 100%; gap: 0; }
+html.mobile .pb-controls { gap: 10px; }
+html.mobile .pb-controls .icon-btn { width: 36px; height: 36px; }
+html.mobile .pb-play { width: 44px; height: 44px; }
+html.mobile .pb-progress { width: 100%; gap: 6px; }
+html.mobile .pb-time { width: 32px; font-size: 10px; }
+html.mobile .slider { height: 24px; }
+html.mobile .slider-thumb { opacity: 1; width: 14px; height: 14px; }
+
+/* 播放队列：全屏抽屉 */
+html.mobile #queue-drawer { width: 100%; top: 0; bottom: 0; border-left: none; z-index: 35; }
+html.mobile .qd-head { height: 54px; }
+html.mobile .qd-item { padding: 8px 8px 8px 10px; }
+
+/* 歌词页 */
+html.mobile .lp-top { height: 52px; padding: 8px 14px 0; }
+html.mobile .lp-desk-toggle { display: none !important; }
+html.mobile .lp-content { flex-direction: column; align-items: stretch; gap: 4px; padding: 0 16px 10px; }
+html.mobile .lp-left {
+  display: grid; width: 100%; max-width: none; flex: none; text-align: left; align-items: center;
+  grid-template-columns: 58px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 11px; row-gap: 2px; padding: 4px 2px 8px;
+}
+html.mobile .lp-disc-wrap { grid-column: 1; grid-row: 1 / 3; width: 58px; margin: 0; }
+html.mobile .lp-stylus { display: none; }
+html.mobile .lp-title { grid-column: 2; grid-row: 1; font-size: 15px; margin: 0; text-align: left; }
+html.mobile .lp-artist { grid-column: 2; grid-row: 2; font-size: 12px; margin: 0; text-align: left; }
+html.mobile .lp-controls { grid-column: 3; grid-row: 1 / 3; gap: 6px; }
+html.mobile .lp-ctrl { width: 36px; height: 36px; }
+html.mobile .lp-ctrl.main { width: 42px; height: 42px; }
+html.mobile .lp-ctrl .icon { width: 16px; height: 16px; }
+html.mobile .lp-ctrl.main .icon { width: 20px; height: 20px; }
+html.mobile .lp-right { flex: 1; min-height: 0; width: 100%; height: auto; }
+html.mobile .lp-lyrics { max-height: none; padding: 34% 4px; }
+html.mobile .lp-lyrics .l-line { font-size: 15.5px; padding: 9px 6px; }
+html.mobile .lp-lyrics .l-line.active { font-size: 20px; }
+
+/* 弹窗与设置 */
+html.mobile .modal-mask { padding: 10px; align-items: center; }
+html.mobile .modal, html.mobile .modal.wide { width: 100%; max-height: 90vh; border-radius: 16px; }
+html.mobile .modal-head { padding: 14px 14px 4px 18px; }
+html.mobile .modal-body { padding: 10px 18px 6px; }
+html.mobile .modal-foot { padding: 12px 18px 16px; flex-wrap: wrap; }
+html.mobile .set-wrap { max-width: none; }
+html.mobile .set-row { flex-wrap: wrap; gap: 8px 12px; padding: 13px 14px; }
+html.mobile .set-row-ctrl { flex-wrap: wrap; gap: 8px; }
+html.mobile .field-row { flex-wrap: wrap; }
+html.mobile .field-row .input { min-width: 0; flex: 1; }
+html.mobile .input, html.mobile .select { font-size: 14px; }
+html.mobile .stats-cols { grid-template-columns: minmax(0, 1fr); }
+html.mobile .src-plats { gap: 6px; }
+html.mobile .pl-detail-head, html.mobile .pl-head { flex-wrap: wrap; }
+html.mobile #toast-root { bottom: 140px; }
+/* 仅桌面端有意义的设置项（托盘、桌面歌词）在安卓端隐藏 */
+html.mobile .desk-only { display: none !important; }

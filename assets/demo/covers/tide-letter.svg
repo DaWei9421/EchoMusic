@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b3c5d"/><stop offset=".55" stop-color="#1e7f8f"/><stop offset="1" stop-color="#7fd6c2"/></linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#g)"/>
+  
+      <circle cx="200" cy="150" r="66" fill="#fff3d6" opacity=".9"/>
+      <circle cx="200" cy="150" r="98" fill="none" stroke="#fff3d6" stroke-opacity=".25" stroke-width="2"/>
+      <g fill="none" stroke="#ffffff" stroke-linecap="round">
+        <path d="M-20 244 C40 218 100 270 160 244 S280 218 340 244 S440 270 470 244" stroke-width="5" opacity=".85"/>
+        <path d="M-20 286 C40 260 100 312 160 286 S280 260 340 286 S440 312 470 286" stroke-width="5" opacity=".6"/>
+        <path d="M-20 328 C40 302 100 354 160 328 S280 302 340 328 S440 354 470 328" stroke-width="5" opacity=".42"/>
+        <path d="M-20 368 C40 342 100 394 160 368 S280 342 340 368 S440 394 470 368" stroke-width="5" opacity=".3"/>
+      </g>
+      <g transform="translate(280 86) rotate(8)">
+        <rect x="0" y="0" width="74" height="48" rx="5" fill="#fff8ec" opacity=".95"/>
+        <path d="M0 6 L37 30 L74 6" fill="none" stroke="#e07a5f" stroke-width="3.4" stroke-linejoin="round"/>
+        <circle cx="37" cy="30" r="7" fill="#e07a5f" opacity=".9"/>
+      </g>
+      <g fill="#ffffff" opacity=".7"><circle cx="64" cy="70" r="2"/><circle cx="100" cy="110" r="1.6"/><circle cx="348" cy="196" r="2"/></g>
+  <rect width="400" height="400" fill="url(#shade)"/>
+  <g font-family="'Microsoft YaHei UI','Microsoft YaHei','PingFang SC',sans-serif" fill="#ffffff">
+    <text x="28" y="342" font-size="30" font-weight="700" letter-spacing="1">潮汐来信</text>
+    <text x="30" y="372" font-size="15" opacity=".82" letter-spacing="2">海岸线计划 · 回声音源示例</text>
+  </g>
+</svg>
