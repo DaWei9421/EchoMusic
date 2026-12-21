@@ -529,7 +529,7 @@
       code = await getCode(rec);
     } catch (e) {
       rec.error = (e && e.message) || String(e);
-      rec.enabled = false;
+      if (rec.origin !== 'builtin') rec.enabled = false;
       return false;
     }
     var inst = createInstance(rec, code);
@@ -546,7 +546,8 @@
       try { inst.cleanup(); } catch (e2) { /* ignore */ }
       var msg = (e && e.message) || String(e);
       rec.error = msg.indexOf('加载音源失败') === 0 ? msg : '加载音源失败：' + msg;
-      rec.enabled = false;
+      // 内置音源因运行环境/网络暂时失败时保持启用，下次启动自动重试；用户手动停用的不受影响
+      if (rec.origin !== 'builtin') rec.enabled = false;
       return false;
     }
   }
@@ -573,6 +574,11 @@
     var pending = [];
     for (var i = 0; i < state.records.length; i++) {
       var rec = state.records[i];
+      // 旧版本加载失败时会把内置源写成 enabled=false 并持久化错误，这里自动恢复（用户手动停用的没有 error）
+      if (rec.origin === 'builtin' && rec.error && !rec.enabled) {
+        rec.enabled = true;
+        rec.error = '';
+      }
       rec.platforms = rec.platforms || {};
       rec.loaded = false;
       if (rec.enabled) pending.push(loadInstance(rec));
@@ -629,17 +635,19 @@
     if (!item || typeof item !== 'object') return null;
     var id = item.id != null ? String(item.id) : (item.songmid != null ? String(item.songmid) : '');
     if (!id) return null;
-    var info = Object.assign({}, item.raw || {}, {
+    var info = Object.assign({}, item, item.raw || {}, {
       songmid: id, id: id, source: platform,
-      name: item.name || item.title || '', singer: item.singer || item.artist || '', albumName: item.albumName || item.album || '',
+      name: item.name || item.title || '', singer: item.singer || item.artist || '',
     });
-    var cover = fixCover(item.img || item.cover || info.img || '');
+    var albumText = item.albumName || (typeof item.album === 'string' ? item.album : '') || (typeof info.albumName === 'string' ? info.albumName : '');
+    info.albumName = albumText;
+    var cover = fixCover(item.img || item.cover || item.pic || info.img || info.pic || '');
     var url = fixCover(item.url || '');
     var duration = Number(item.duration || item.intervalMs || info.duration || 0) || 0;
     if (duration && duration < 1000) duration = duration * 1000;
     return {
       key: platform + ':' + id, source: platform, id: id, name: item.name || item.title || '未知歌曲',
-      artist: item.singer || item.artist || '未知歌手', album: item.albumName || item.album || '',
+      artist: item.singer || item.artist || '未知歌手', album: albumText,
       duration: duration, cover: cover, url: url || undefined, info: info,
     };
   }
@@ -671,7 +679,7 @@
     for (var ci = 0; ci < candidates.length; ci++) {
       var rec = candidates[ci];
       try {
-        var res = await invokeSource(rec, { source: platform, action: 'search', info: { keyword: keyword, page: Math.max(1, Number(data.page) || 1), limit: limit } }, 8000);
+        var res = await invokeSource(rec, { source: platform, action: 'search', info: { text: keyword, keyword: keyword, page: Math.max(1, Number(data.page) || 1), limit: limit } }, 8000);
         var rawList = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : []);
         var list = rawList.map(function (it) { return normalizeSearchItem(it, platform); }).filter(Boolean);
         if (list.length) return { ok: true, list: list, mode: 'source', sourceId: rec.id, sourceName: rec.name };
@@ -735,7 +743,7 @@
     for (var ci = 0; ci < candidates.length; ci++) {
       var rec = candidates[ci];
       try {
-        var res = await invokeSource(rec, { source: platform, action: 'lyric', info: { musicInfo: info } }, 8000);
+        var res = await invokeSource(rec, { source: platform, action: 'lyric', info: { type: data.quality || '128k', quality: data.quality || '128k', musicInfo: info } }, 8000);
         var out = null;
         if (typeof res === 'string' && res.trim()) out = { lyric: res, tlyric: '' };
         else if (res && typeof res === 'object') out = { lyric: res.lyric || res.lrc || '', tlyric: res.tlyric || '' };

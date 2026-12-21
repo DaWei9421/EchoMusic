@@ -63,7 +63,7 @@ import javax.crypto.spec.SecretKeySpec;
  * → 本类处理后在主线程回调 window.__echoBridge._resolve(id, result)。
  */
 public class EchoBridge {
-    private static final String VERSION = "1.3.1";
+    private static final String VERSION = "1.3.3";
     private static final String ASSET_BASE = "file:///android_asset/www/";
 
     private final Activity act;
@@ -712,7 +712,14 @@ public class EchoBridge {
             return o;
         }
         JSONArray list;
-        if ("wy".equals(platform)) list = OnlineApi.neteaseSearch(kw, limit, (page - 1) * limit);
+        String fallback = "";
+        if ("wy".equals(platform)) {
+            list = OnlineApi.neteaseSearch(kw, limit, (page - 1) * limit);
+            if (list == null || list.length() == 0) {
+                list = OnlineApi.kuwoSearch(kw, limit, page);
+                if (list != null && list.length() > 0) fallback = "kw";
+            }
+        }
         else if ("kw".equals(platform)) list = OnlineApi.kuwoSearch(kw, limit, page);
         else if ("tx".equals(platform)) list = OnlineApi.qqSearch(kw, limit, page);
         else if ("kg".equals(platform)) list = OnlineApi.kugouSearch(kw, limit, page);
@@ -721,6 +728,7 @@ public class EchoBridge {
         o.put("list", list);
         o.put("mode", "search");
         o.put("page", page);
+        if (!fallback.isEmpty()) o.put("fallback", fallback);
         return o;
     }
 
