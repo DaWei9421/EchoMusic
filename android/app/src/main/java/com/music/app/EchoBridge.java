@@ -63,7 +63,7 @@ import javax.crypto.spec.SecretKeySpec;
  * → 本类处理后在主线程回调 window.__echoBridge._resolve(id, result)。
  */
 public class EchoBridge {
-    private static final String VERSION = "1.3.3";
+    private static final String VERSION = "1.3.4";
     private static final String ASSET_BASE = "file:///android_asset/www/";
 
     private final Activity act;
