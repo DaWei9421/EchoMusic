@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, session, screen, Tray, Menu, nativeImage, globalShortcut, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, screen, Tray, Menu, nativeImage, globalShortcut, protocol, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -15,7 +15,30 @@ const APP_DIR = __dirname;
 const PRELOAD = path.join(APP_DIR, 'preload.js');
 const ICON = path.join(APP_DIR, 'assets', 'icon.ico');
 const DEMO_SCRIPT = path.join(APP_DIR, 'assets', 'sources', 'demo-source.js');
-const FISH_SCRIPT = path.join(APP_DIR, 'assets', 'sources', 'fish_music.js');
+const BUILTIN_DIR = path.join(APP_DIR, 'assets', 'sources');
+
+/* 内置音源清单：随应用打包，自动登记并默认启用；每个脚本在独立 vm 上下文中运行，互不冲突。
+ * 数组顺序即默认回退顺序：前一个源解析失败时，会立刻尝试后一个源。 */
+const BUILTIN_SOURCE_DEFS = [
+  {
+    id: 'fish_music', name: 'fish_music', description: '落雪音乐（LX Music）全五源聚合音源：酷我 / 网易云 / 酷狗 / QQ音乐 / 咪咕，解析播放链接并支持无损音质。',
+    version: '1.10.0', author: '大鱼吃小鱼', homepage: 'https://m-api.ceseet.me/',
+    scriptFile: 'fish_music.js', subscriptionUrl: 'https://m-api.ceseet.me/script',
+  },
+  { id: 'sanyuan_v999', name: '三音源融合', description: '墨澜 / HelloWorld / 星海 融合音源：平台级路由、静默降级，支持 QQ / 网易云 / 酷狗 / 酷我 / 咪咕 / 汽水。', version: '9.9.9', author: '三源融合', homepage: '', scriptFile: 'sanyuan_v999.js' },
+  { id: 'molan_v240', name: '墨澜聚合音源', description: '全平台支持 flac，QQ / 网易云 / 酷我 / 酷狗 / 咪咕支持母带，含汽水音乐。', version: '2.4.0', author: '白姬9527', homepage: 'https://github.com/baiji6/molanyinyueyuan', scriptFile: 'molan_v240.js' },
+  { id: 'xinghai_v3223', name: '星海音乐源', description: 'GDAPI | 聚合 | 全平台支持 24bit FLAC。', version: 'v3.2.23', author: '万去了了 / 科学大魔王', homepage: 'https://zddyr.top/', scriptFile: 'xinghai_v3223.js' },
+  { id: 'huibi_agg', name: '回避聚合', description: '融合多源，全平台母带/全景声，智能缓存 + 并发/顺序回退，支持酷我代理解密。', version: '0.0.1', author: '回避', homepage: '', scriptFile: 'huibi_agg.js' },
+  { id: 'jiexiang_v230', name: '杰翔聚合音源', description: '全平台支持 flac，网易云 / QQ / 酷我 / 酷狗支持母带。', version: '2.3.0', author: '杰翔', homepage: 'https://github.com/haonanren118/jiexiang-Music-Source', scriptFile: 'jiexiang_v230.js' },
+  { id: 'xingchen_v110', name: '星尘音乐源', description: '全平台多源音源，多接口竞速、校验、缓存、打分。', version: '1.1.0', author: '', homepage: '', scriptFile: 'xingchen_v110.js' },
+  { id: 'qixian_dev112', name: '栖弦Dev1.1.2蛊', description: '全平台多源音源。', version: '1.1.2', author: '', homepage: '', scriptFile: 'qixian_dev112.js' },
+  { id: 'yezi_qingming', name: '椰子音源 春·清明', description: '聚合五平台与 MF 转 LX 上游的自定义音源（春·清明版）。', version: '春·清明', author: '椰椰', homepage: 'https://github.com/Miao-moe/Coconut-Music-Source', scriptFile: 'yezi_qingming.js' },
+  { id: 'kulao_v310', name: '裤佬SVIP音源(二改整合版)', description: '基于安妮独家音源 v4 + 星海音乐源重构，支持搜索 / 播放 / 歌词 / 封面。', version: 'v3.1.0', author: '裤佬 | 安妮 | 星海 | 墨澜', homepage: 'https://Jsnzkpg.github.io', scriptFile: 'kulao_v310.js' },
+  { id: 'dujia_v9', name: '独家音源', description: '全平台（酷我 / 酷狗 / QQ / 网易云 / 咪咕 / 本地）播放链接解析。', version: '9', author: 'w', homepage: '', scriptFile: 'dujia_v9.js' },
+  { id: 'anni_v7', name: '安妮独家音源 v7 洛雪版', description: '安妮独家音源 V7 洛雪兼容版（修复 QQ 音乐取链）。', version: '7.0.1', author: '电狗 / 移植：风宝', homepage: '', scriptFile: 'anni_v7.js' },
+  { id: 'hyw_music', name: 'HYWmusic_公益版', description: '公益版音源，支持酷我 / QQ / 网易云 / 咪咕 / 汽水 / 哔哩 / 油管 / 酷狗。', version: 'v1.3.0', author: 'Ryn', homepage: 'https://github.com/Macrohard0001/HYWmusic_source', scriptFile: 'hyw_music.js' },
+  { id: 'hw_midautumn', name: 'HelloWorld音源(中秋快乐)', description: 'HelloWorld 音源（中秋快乐版），支持酷我 / 酷狗 / QQ / 网易云 / 咪咕。', version: '260925', author: 'hello world', homepage: '', scriptFile: 'hw_midautumn.js' },
+];
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.setAppUserModelId('com.music.desktop');
@@ -38,6 +61,9 @@ let manager = null;
 let lastLyricPayload = {};
 const urlCache = new Map(); // 播放链接解析缓存：key -> { url, sourceId, sourceName, at }
 const RESOLVE_TTL = 20 * 60 * 1000;
+const RESOLVE_ATTEMPT_TIMEOUT = 9000;   // 单个音源解析超时
+const RESOLVE_TOTAL_BUDGET = 30000;     // 一次换源链的总等待预算，避免所有源都卡住时无限等待
+const SEARCH_SOURCE_TIMEOUT = 8000;     // 单个音源搜索超时
 
 function sourceScriptDir() { return scriptsDir; }
 function persist() { if (store) store.flush(); }
@@ -49,6 +75,13 @@ function normalizeAssetUrl(u) {
 }
 
 /* ------------------------------ sources ------------------------------ */
+function builtinRecord(def) {
+  return Object.assign({
+    description: '', version: '', author: '', homepage: '', origin: 'builtin', enabled: true,
+    addedAt: Date.now(), platforms: {}, error: '',
+  }, def);
+}
+
 function defaultSources() {
   return [
     {
@@ -56,23 +89,12 @@ function defaultSources() {
       version: '1.0.0', author: 'Music', homepage: '', origin: 'demo', enabled: true,
       scriptFile: 'demo-source.js', addedAt: Date.now(), platforms: {}, error: '',
     },
-    {
-      id: 'fish_music', name: 'fish_music', description: '落雪音乐（LX Music）全五源聚合音源：酷我 / 网易云 / 酷狗 / QQ音乐 / 咪咕，解析播放链接并支持无损音质。',
-      version: '1.10.0', author: '大鱼吃小鱼', homepage: 'https://m-api.ceseet.me/', origin: 'builtin', enabled: true,
-      scriptFile: 'fish_music.js', subscriptionUrl: 'https://m-api.ceseet.me/script', addedAt: Date.now(), platforms: {}, error: '',
-    },
-  ];
-}
-
-function fishSourceRecord() {
-  const rec = Object.assign({}, defaultSources()[1]);
-  rec.addedAt = Date.now();
-  return rec;
+  ].concat(BUILTIN_SOURCE_DEFS.map(builtinRecord));
 }
 
 function readSourceCode(rec) {
   if (rec.origin === 'demo') return fs.readFileSync(DEMO_SCRIPT, 'utf8');
-  if (rec.origin === 'builtin') return fs.readFileSync(FISH_SCRIPT, 'utf8');
+  if (rec.origin === 'builtin') return fs.readFileSync(path.join(BUILTIN_DIR, rec.scriptFile), 'utf8');
   return fs.readFileSync(path.join(scriptsDir, rec.scriptFile), 'utf8');
 }
 
@@ -87,7 +109,22 @@ function publicSource(rec) {
 function getRecords() {
   if (!Array.isArray(store.data.sources)) store.data.sources = defaultSources();
   if (!store.data.sources.some(r => r.id === 'demo')) store.data.sources.unshift(defaultSources()[0]);
-  if (!store.data.fishRemoved && !store.data.sources.some(r => r.id === 'fish_music')) store.data.sources.push(fishSourceRecord());
+  const removed = store.data.builtinRemoved || (store.data.builtinRemoved = {});
+  if (store.data.fishRemoved) removed.fish_music = true;
+  for (const def of BUILTIN_SOURCE_DEFS) {
+    if (removed[def.id]) continue;
+    const existing = store.data.sources.find(r => r.id === def.id);
+    if (!existing) {
+      store.data.sources.push(builtinRecord(def));
+    } else if (existing.origin === 'builtin') {
+      // 保留用户的启停/重命名状态，元数据与脚本文件名随版本更新
+      existing.scriptFile = def.scriptFile;
+      existing.description = def.description;
+      existing.version = def.version;
+      existing.author = def.author;
+      existing.homepage = def.homepage;
+    }
+  }
   return store.data.sources;
 }
 
@@ -108,24 +145,32 @@ async function loadRecord(rec) {
 
 async function initSources() {
   const recs = getRecords();
+  const pending = [];
   for (const rec of recs) {
     if (!rec.enabled) { rec.platforms = {}; continue; }
     if (rec.origin !== 'demo' && rec.origin !== 'builtin' && !fs.existsSync(path.join(scriptsDir, rec.scriptFile))) { rec.enabled = false; rec.error = '源脚本文件缺失'; continue; }
-    await loadRecord(rec);
+    pending.push(loadRecord(rec));
   }
+  // 各音源运行在独立 vm 上下文，并行初始化：启动耗时只取决于最慢的一个源，而不是逐个串行累加
+  await Promise.all(pending);
   persist();
 }
 
-function firstEnabledSource(platform, action) {
+function enabledSourceCandidates(platform, action) {
+  const out = [];
   for (const rec of getRecords()) {
     if (!rec.enabled) continue;
     const p = rec.platforms && rec.platforms[platform];
     if (!p) continue;
     if (action && Array.isArray(p.actions) && !p.actions.includes(action)) continue;
     if (!manager.has(rec.id)) continue;
-    return rec;
+    out.push(rec);
   }
-  return null;
+  return out;
+}
+
+function firstEnabledSource(platform, action) {
+  return enabledSourceCandidates(platform, action)[0] || null;
 }
 
 function normalizeSearchItem(item, platform) {
@@ -150,17 +195,26 @@ function normalizeSearchItem(item, platform) {
 async function doSearch({ platform, keyword, limit }) {
   keyword = String(keyword || '').trim();
   if (!keyword && platform !== 'demo') return { list: [], mode: 'empty' };
-  const src = firstEnabledSource(platform, 'search');
-  if (src) {
-    const res = await manager.invoke(src.id, { source: platform, action: 'search', info: { keyword, page: 1, limit: limit || 30 } });
-    const rawList = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : []);
-    return { list: rawList.map(it => normalizeSearchItem(it, platform)).filter(Boolean), mode: 'source', sourceId: src.id };
+  // 按启用顺序尝试所有支持搜索的音源：某个源报错或无结果时立刻换下一个
+  const candidates = enabledSourceCandidates(platform, 'search');
+  let lastErr = null, hadOk = false, lastId = '', lastName = '';
+  for (const src of candidates) {
+    lastId = src.id; lastName = src.name;
+    try {
+      const res = await manager.invoke(src.id, { source: platform, action: 'search', info: { keyword, page: 1, limit: limit || 30 } }, SEARCH_SOURCE_TIMEOUT);
+      const rawList = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : []);
+      const list = rawList.map(it => normalizeSearchItem(it, platform)).filter(Boolean);
+      hadOk = true;
+      if (list.length) return { list, mode: 'source', sourceId: src.id, sourceName: src.name };
+    } catch (e) { lastErr = e; }
   }
   const builtinSearch = { wy: online.neteaseSearch, kw: online.kuwoSearch, tx: online.qqSearch, kg: online.kugouSearch, mg: online.miguSearch };
   if (builtinSearch[platform]) {
     const list = await builtinSearch[platform](keyword, limit || 30, 1);
     return { list, mode: 'online' };
   }
+  if (hadOk) return { list: [], mode: 'source', sourceId: lastId, sourceName: lastName };
+  if (candidates.length) throw new Error('所有可用音源搜索均失败：' + ((lastErr && lastErr.message) || '未知错误'));
   const platName = { kw: '酷我', kg: '酷狗', tx: 'QQ音乐', mg: '咪咕', demo: '示例' }[platform] || platform;
   const enabled = getRecords().filter(r => r.enabled).map(r => r.name);
   throw new Error(`当前没有支持「${platName}」搜索的已启用音源。${enabled.length ? '已启用：' + enabled.join('、') : '请先在「自定义源」中导入并启用音源'}；也可以切换到「示例」或「网易云」平台。`);
@@ -177,40 +231,56 @@ function pruneUrlCache() {
   while (urlCache.size > 500) { const first = urlCache.keys().next().value; urlCache.delete(first); }
 }
 
-async function resolvePlayUrl({ platform, info, quality }) {
-  // 先查缓存：已解析过的曲目直接命中，避免切歌/重播时重复等待音源解析
+async function resolvePlayUrl({ platform, info, quality, exclude }) {
   const cacheKey = resolveCacheKey(platform, info, quality);
+  const excluded = new Set(Array.isArray(exclude) ? exclude : []);
+  // 先查缓存：已解析过的曲目直接命中，避免切歌/重播时重复等待音源解析
   const hit = urlCache.get(cacheKey);
   if (hit && Date.now() - hit.at < RESOLVE_TTL) {
-    return { url: hit.url, sourceId: hit.sourceId, sourceName: hit.sourceName, cached: true };
+    if (!excluded.has(hit.sourceId)) return { url: hit.url, sourceId: hit.sourceId, sourceName: hit.sourceName, cached: true };
+    urlCache.delete(cacheKey); // 调用方告知该源播放失败：立刻让这条缓存失效，继续找其他源
   }
-  const rec = firstEnabledSource(platform, 'musicUrl');
-  if (!rec) {
+  // 逐个源尝试（短路返回）：某个源解析失败/超时/返回空链接时，立刻尝试下一个源
+  const candidates = enabledSourceCandidates(platform, 'musicUrl').filter(r => !excluded.has(r.id));
+  if (!candidates.length) {
+    if (excluded.size) throw new Error('已尝试所有可用音源，均无法播放该歌曲');
     if (platform === 'local' || platform === 'demo') throw new Error('未找到可用的播放源');
     throw new Error('没有已启用的自定义源支持解析该平台链接，请到「自定义源」导入并启用对应音源');
   }
-  let res;
-  try {
-    res = await manager.invoke(rec.id, { source: platform, action: 'musicUrl', info: { type: quality || '128k', quality: quality || '128k', musicInfo: info } });
-  } catch (e) {
-    throw new Error('音源解析失败：' + (e && e.message ? e.message : e));
+  const startedAt = Date.now();
+  const failures = [];
+  for (const rec of candidates) {
+    const remaining = RESOLVE_TOTAL_BUDGET - (Date.now() - startedAt);
+    if (remaining < 1200) { failures.push(rec.name + '：总等待超时'); break; }
+    try {
+      const res = await manager.invoke(rec.id, {
+        source: platform, action: 'musicUrl', info: { type: quality || '128k', quality: quality || '128k', musicInfo: info },
+      }, Math.min(RESOLVE_ATTEMPT_TIMEOUT, remaining));
+      let url = typeof res === 'string' ? res : (res && (res.url || res.musicUrl || res.data)) || '';
+      if (!url || typeof url !== 'string') throw new Error('没有返回可用的播放链接');
+      url = normalizeAssetUrl(url.trim());
+      urlCache.set(cacheKey, { url, sourceId: rec.id, sourceName: rec.name, at: Date.now() });
+      pruneUrlCache();
+      return { url, sourceId: rec.id, sourceName: rec.name, tried: failures.length };
+    } catch (e) {
+      failures.push(rec.name + '：' + ((e && e.message) ? e.message : String(e)));
+    }
   }
-  let url = typeof res === 'string' ? res : (res && (res.url || res.musicUrl || res.data)) || '';
-  if (!url || typeof url !== 'string') throw new Error('音源没有返回可用的播放链接（可能受版权限制或该音质不可用）');
-  url = normalizeAssetUrl(url);
-  urlCache.set(cacheKey, { url, sourceId: rec.id, sourceName: rec.name, at: Date.now() });
-  pruneUrlCache();
-  return { url, sourceId: rec.id, sourceName: rec.name };
+  const detail = failures.slice(0, 4).join('；') + (failures.length > 4 ? '…' : '');
+  throw new Error('所有可用音源解析失败（共尝试 ' + failures.length + ' 个）：' + detail);
 }
 
 async function fetchLyric({ platform, info }) {
-  const src = firstEnabledSource(platform, 'lyric');
-  if (src) {
+  // 按启用顺序尝试支持歌词的音源，失败或返回空歌词则换下一个
+  for (const src of enabledSourceCandidates(platform, 'lyric')) {
     try {
-      const res = await manager.invoke(src.id, { source: platform, action: 'lyric', info: { musicInfo: info || {} } });
-      if (typeof res === 'string' && res.trim()) return { lyric: res, tlyric: '' };
-      if (res && typeof res === 'object') return { lyric: res.lyric || res.lrc || '', tlyric: res.tlyric || '' };
-    } catch (e) { /* fall through */ }
+      const res = await manager.invoke(src.id, { source: platform, action: 'lyric', info: { musicInfo: info || {} } }, SEARCH_SOURCE_TIMEOUT);
+      if (typeof res === 'string' && res.trim()) return { lyric: res, tlyric: '', sourceId: src.id };
+      if (res && typeof res === 'object') {
+        const lyric = res.lyric || res.lrc || '';
+        if (lyric && String(lyric).trim()) return { lyric, tlyric: res.tlyric || '', sourceId: src.id };
+      }
+    } catch (e) { /* 尝试下一个音源 */ }
   }
   if (platform === 'wy') {
     const id = info && (info.songmid || info.id);
@@ -719,12 +789,113 @@ function createMainWindow() {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 }
 
+/* ------------------------------ 网易云账号（weapi + 会话存储） ------------------------------ */
+const WY_PRESET_KEY = '0CoJUm6Qyw8W8jud';
+const WY_IV = '0102030405060708';
+const WY_PUBKEY = '010001';
+const WY_MODULUS = '00e0b509f6259df8642dbc35662901477df22677ec152b5ff68ace615bb7b725152b3ab17a876aea8a5aa76d2e417629ec4ee341f56135fccf695280104e0312ecbda92557c93870114af6c9d05c4f7f0c3685b7a46bee255932575cce10b424d813cfe4875d3e82047b97ddef52741d546b8e289dc6935b3ece0462db0a22b8e7';
+const WY_BASE62 = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const WY_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
+function wyAesEncrypt(text, key) {
+  const c = crypto.createCipheriv('aes-128-cbc', Buffer.from(key, 'utf8'), Buffer.from(WY_IV, 'utf8'));
+  return Buffer.concat([c.update(Buffer.from(text, 'utf8')), c.final()]).toString('base64');
+}
+function wyModPow(base, exp, mod) {
+  let result = BigInt(1);
+  let b = base % mod;
+  let e = exp;
+  while (e > 0n) {
+    if (e & 1n) result = (result * b) % mod;
+    b = (b * b) % mod;
+    e >>= 1n;
+  }
+  return result;
+}
+function wyRsaEncrypt(secKey) {
+  const rev = Buffer.from(secKey, 'utf8').reverse().toString('hex');
+  const out = wyModPow(BigInt('0x' + rev), BigInt('0x' + WY_PUBKEY), BigInt('0x' + WY_MODULUS)).toString(16);
+  return out.padStart(256, '0');
+}
+async function wyWeapiRequest(path, data, cookie) {
+  const json = JSON.stringify(data || {});
+  let secKey = '';
+  for (let i = 0; i < 16; i++) secKey += WY_BASE62[Math.floor(Math.random() * 62)];
+  const params = wyAesEncrypt(wyAesEncrypt(json, WY_PRESET_KEY), secKey);
+  const body = new URLSearchParams({ params: params, encSecKey: wyRsaEncrypt(secKey) }).toString();
+  const res = await fetch('https://music.163.com/weapi/' + String(path || '').replace(/^\/+/, ''), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'User-Agent': WY_UA,
+      'Referer': 'https://music.163.com/',
+      'Origin': 'https://music.163.com',
+      'Cookie': cookie || 'os=pc',
+    },
+    body: body,
+    signal: AbortSignal.timeout(15000),
+  });
+  const text = await res.text();
+  let setCookie = [];
+  try {
+    if (typeof res.headers.getSetCookie === 'function') setCookie = res.headers.getSetCookie();
+    else {
+      const sc = res.headers.get('set-cookie');
+      if (sc) setCookie = [sc];
+    }
+  } catch (e) { /* ignore */ }
+  return { ok: true, status: res.status, text: text, setCookie: setCookie };
+}
+function wySessionFile() { return path.join(userDataDir, 'netease-session.json'); }
+function wySessionGet() {
+  try {
+    const file = wySessionFile();
+    if (!fs.existsSync(file)) return null;
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.enc && raw.data) {
+      const buf = Buffer.from(raw.data, 'base64');
+      const txt = (safeStorage && safeStorage.isEncryptionAvailable()) ? safeStorage.decryptString(buf) : buf.toString('utf8');
+      return JSON.parse(txt);
+    }
+    return raw.data || null;
+  } catch (e) { return null; }
+}
+function wySessionSet(data) {
+  try {
+    const obj = (data && typeof data === 'object') ? data : {};
+    let payload;
+    try {
+      if (safeStorage && safeStorage.isEncryptionAvailable()) payload = { enc: true, data: safeStorage.encryptString(JSON.stringify(obj)).toString('base64') };
+      else payload = { enc: false, data: obj };
+    } catch (e2) { payload = { enc: false, data: obj }; }
+    fs.writeFileSync(wySessionFile(), JSON.stringify(payload), 'utf8');
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
+}
+function wySessionClear() {
+  try { const file = wySessionFile(); if (fs.existsSync(file)) fs.unlinkSync(file); } catch (e) { /* ignore */ }
+  return { ok: true };
+}
+
 /* ------------------------------ IPC ------------------------------ */
 function registerIpc() {
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(), userData: userDataDir, coversDir, scriptsDir,
     defaultDownloadDir: path.join(app.getPath('music'), 'Music下载'), platform: process.platform, appTitle: APP_TITLE,
   }));
+
+  ipcMain.handle('netease:weapi', async (_e, payload) => {
+    payload = payload || {};
+    try {
+      return await wyWeapiRequest(payload.path, payload.data, payload.cookie);
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || String(e) };
+    }
+  });
+  ipcMain.handle('netease:sessionGet', () => wySessionGet());
+  ipcMain.handle('netease:sessionSet', (_e, data) => wySessionSet(data));
+  ipcMain.handle('netease:sessionClear', () => wySessionClear());
 
   ipcMain.handle('store:load', () => {
     const d = Object.assign({}, store.get() || {});
@@ -737,6 +908,7 @@ function registerIpc() {
     const next = Object.assign({}, data);
     if (Array.isArray(prev.sources)) next.sources = prev.sources;
     if (prev.fishRemoved) next.fishRemoved = true;
+    if (prev.builtinRemoved) next.builtinRemoved = prev.builtinRemoved;
     store.set(next);
     applyMediaKeys();
     return true;
@@ -850,7 +1022,11 @@ function registerIpc() {
     if (!rec || rec.origin === 'demo') return { ok: false, error: '内置示例源不可删除' };
     manager.stop(id);
     if (rec.origin !== 'builtin') { try { fs.unlinkSync(path.join(scriptsDir, rec.scriptFile)); } catch (e) { /* ignore */ } }
-    if (id === 'fish_music') store.data.fishRemoved = true;
+    if (rec.origin === 'builtin') {
+      store.data.builtinRemoved = store.data.builtinRemoved || {};
+      store.data.builtinRemoved[id] = true;
+      if (id === 'fish_music') store.data.fishRemoved = true;
+    }
     store.data.sources = recs.filter(r => r.id !== id);
     persist();
     return { ok: true };

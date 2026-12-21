@@ -33,6 +33,10 @@
   let heartPending = null;      // 心动模式后台预取任务
   let heartPlayed = new Set();  // 心动模式本轮已播放（避免喜欢列表反复重复）
   let failStreak = 0, failTimer = null, prewarmedKey = '', lastTickAt = 0;
+  let failTriedKey = '', failTried = new Set(); // 当前曲目已失败（已排除）的音源 id
+  let activeSourceId = '', activeSourceName = ''; // 当前播放链接对应的音源
+  let switchInFlight = false;                   // 防止多个失败事件并发触发换源
+  let wantPlay = true;                          // 用户/流程是否希望继续播放（用于换源后恢复播放）
   const listeners = {};
 
   function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); }
@@ -50,19 +54,21 @@
     try { audio.removeAttribute('src'); audio.load(); } catch (e) { /* ignore */ }
     hasLoaded = false; metaReady = false; restoredPos = 0; current = null; recentPushed = false;
     heartBatch = [];
+    failTried = new Set(); failTriedKey = ''; activeSourceId = ''; activeSourceName = ''; switchInFlight = false; wantPlay = false;
     lyricToken++; lyricLines = []; lyricIndex = -1; lyricState = 'none';
     S.position = 0; S.currentKey = ''; lastSavedSec = -1;
   }
 
   function resume() {
     if (!current) return;
+    wantPlay = true;
     applyRate();
     const p = audio.play();
     if (p && p.catch) {
       p.catch(e => {
         if (!e || e.name === 'AbortError') return;
         if (e.name === 'NotAllowedError') { loading = false; emit('state'); U.toast('播放被系统拦截，请再点一次播放', 'info'); return; }
-        if (current) onPlayFailure('播放失败：' + ((e && e.message) || e), current);
+        if (current) handleAudioFailure('播放失败：' + ((e && e.message) || e), current);
       });
     }
   }
@@ -71,6 +77,10 @@
     if (!track || !track.key) return;
     const my = ++token;
     current = track;
+    if (failTriedKey !== track.key) { failTriedKey = track.key; failTried = new Set(); }
+    activeSourceId = track._srcId || ''; activeSourceName = track._srcName || '';
+    switchInFlight = false;
+    wantPlay = autoplay !== false;
     hasLoaded = false; metaReady = false; restoredPos = keepPosMs > 0 ? keepPosMs : 0; recentPushed = false; loading = true; prewarmedKey = '';
     S.currentKey = track.key; if (!(keepPosMs > 0)) S.position = 0; lastSavedSec = -1;
     clearTimeout(failTimer);
@@ -90,11 +100,14 @@
         emit('stage', { text: '正在解析音源…', track: track });
         const res = await window.echoAPI.invoke('sources:resolveUrl', {
           platform: track.source, info: track.info || { id: track.id, songmid: track.id }, quality: quality(),
+          exclude: Array.from(failTried),
         });
         if (my !== token) return;
         if (!res || !res.ok || !res.url) throw new Error((res && res.error) || '无法获取播放链接');
         url = res.url;
         track.url = url; // 运行期缓存
+        track._srcId = res.sourceId || ''; track._srcName = res.sourceName || '';
+        activeSourceId = track._srcId; activeSourceName = track._srcName;
       }
     } catch (e) {
       if (my !== token) return;
@@ -132,7 +145,7 @@
       St.save(); emit('queue');
       if (opts.restart) { try { audio.currentTime = 0; } catch (e) { /* ignore */ } if (audio.paused) resume(); }
       else if (audio.paused) resume();
-      else audio.pause();
+      else { wantPlay = false; audio.pause(); }
       return;
     }
     St.save(); emit('queue');
@@ -198,7 +211,7 @@
       return;
     }
     if (!hasLoaded) { load(current, true); return; }
-    if (audio.paused) resume(); else audio.pause();
+    if (audio.paused) resume(); else { wantPlay = false; audio.pause(); }
   }
 
   function nextNormal(auto) {
@@ -237,6 +250,60 @@
     return (String((t && t.name) || '') + '|' + String((t && t.artist) || '').split(' / ')[0]).toLowerCase().replace(/\s+/g, '');
   }
 
+  function heartExcluded(t, excludeKeys, excludeNames) {
+    if (!t || !t.key) return true;
+    if (excludeKeys.has(t.key) || S.disliked.includes(t.key)) return true;
+    return excludeNames.has(heartNameKey(t));
+  }
+
+  // 解析当前曲目对应的网易云歌曲 ID：网易云曲目直接使用；其他平台按「歌名 + 歌手」检索匹配
+  async function resolveNeteaseSeed(track) {
+    if (!track) return '';
+    if (track.source === 'wy' && track.id) return String(track.id);
+    const artist = String(track.artist || '').split(' / ')[0].trim();
+    const keyword = [track.name, artist && artist !== '未知歌手' ? artist : ''].filter(Boolean).join(' ').trim();
+    if (!keyword) return '';
+    try {
+      const res = await window.echoAPI.invoke('sources:search', { platform: 'wy', keyword, limit: 8 });
+      const list = res && res.ok && Array.isArray(res.list) ? res.list : [];
+      if (!list.length) return '';
+      const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+      const wantName = norm(track.name);
+      const wantArtist = norm(artist);
+      const exact = list.find(t => {
+        if (!t || !t.id) return false;
+        if (norm(t.name) !== wantName) return false;
+        const a = norm(t.artist);
+        return !wantArtist || a.includes(wantArtist) || wantArtist.includes(a.split('/')[0]);
+      });
+      const hit = exact || list.find(t => t && t.id && norm(t.name) === wantName) || list[0];
+      return hit && hit.id ? String(hit.id) : '';
+    } catch (e) { return ''; }
+  }
+
+  // 网易云心动接口（需登录）：返回 app 曲目列表；未登录 / 失败 / 无结果时返回 null，由本地推荐兜底
+  async function buildNeteaseHeartBatch(track, excludeKeys, excludeNames) {
+    const ne = window.EchoNetEase;
+    if (!ne || !ne.isLoggedIn || !ne.isLoggedIn()) return null;
+    let seedId = '';
+    try { seedId = await resolveNeteaseSeed(track); } catch (e) { seedId = ''; }
+    if (!seedId) return null;
+    let res = null;
+    try { res = await ne.heartTracks({ id: seedId }); } catch (e) { res = null; }
+    if (!res) return null;
+    if (res.needLogin) {
+      U.toast('网易云登录已失效，请到「设置 → 网易云账号」重新扫码登录（本次使用本地心动推荐）', 'info', 3200);
+      return null;
+    }
+    if (!res.ok) return null;
+    const list = (res.tracks || []).filter(t => {
+      if (heartExcluded(t, excludeKeys, excludeNames)) return false;
+      excludeKeys.add(t.key); excludeNames.add(heartNameKey(t));
+      return true;
+    });
+    return list.length ? list.slice(0, 12) : null;
+  }
+
   async function buildHeartBatch(track) {
     if (!track) return [];
     const excludeKeys = new Set([track.key]);
@@ -245,6 +312,10 @@
     S.liked.forEach(t => { if (t) { excludeKeys.add(t.key); excludeNames.add(heartNameKey(t)); } });
     S.disliked.forEach(k => excludeKeys.add(k)); // 标记「不感兴趣」的不再推荐
     heartPlayed.forEach(k => excludeKeys.add(k)); // 本轮已播过的不再重复推荐
+
+    // 0) 已登录网易云：优先使用网易云心动模式接口（/playmode/intelligence/list）
+    const remote = await buildNeteaseHeartBatch(track, excludeKeys, excludeNames);
+    if (remote && remote.length) return remote;
 
     // 1) 我喜欢的音乐（优先）
     const liked = heartShuffle(S.liked.filter(t => t && t.key !== track.key && !S.disliked.includes(t.key))).slice(0, 8);
@@ -345,7 +416,8 @@
     heartPlayed.clear();
     St.save();
     if (on) {
-      U.toast('心动模式已开启：喜欢的歌会与相似推荐交替播放', 'success', 2200);
+      const remoteOn = !!(window.EchoNetEase && window.EchoNetEase.isLoggedIn && window.EchoNetEase.isLoggedIn());
+      U.toast(remoteOn ? '心动模式已开启：已接入网易云心动推荐' : '心动模式已开启：喜欢的歌会与相似推荐交替播放', 'success', 2200);
       prewarmHeart();
     } else {
       U.toast('已关闭心动模式', 'info', 1400);
@@ -525,7 +597,7 @@
     if (!audio.getAttribute('src') || !current) return;
     if (loading || hasLoaded) {
       const code = audio.error && audio.error.code;
-      onPlayFailure(code === 4 ? '音频格式不受支持或链接已失效' : '音频加载失败，链接可能已失效或网络异常', current);
+      handleAudioFailure(code === 4 ? '音频格式不受支持或链接已失效' : '音频加载失败，链接可能已失效或网络异常', current);
     }
   });
 
@@ -567,6 +639,52 @@
         }).catch(() => {});
       } catch (e) { /* ignore */ }
     }, 1200);
+  }
+
+  // 音频加载/播放失败：立刻排除当前音源，带 exclude 让主进程解析下一个可用音源；全部失败才跳歌
+  async function handleAudioFailure(msg, track) {
+    if (!track || !track.key) return;
+    if (switchInFlight) return;
+    if (failTriedKey !== track.key) { failTriedKey = track.key; failTried = new Set(); }
+    const my = token;
+    const failedId = (track && track._srcId) || activeSourceId;
+    if (failedId) failTried.add(failedId);
+    // 本地/示例源没有其他可切换的音源
+    if (track.source === 'local' || track.source === 'demo') { onPlayFailure(msg, track); return; }
+    // 让运行期缓存失效：下次重新解析，不再复用这条坏链接
+    track.url = '';
+    delete track._srcId; delete track._srcName;
+    activeSourceId = ''; activeSourceName = '';
+    switchInFlight = true;
+    loading = true; emit('state');
+    emit('stage', { text: '当前音源不可用，正在切换其他音源…', track });
+    let res = null;
+    try {
+      res = await window.echoAPI.invoke('sources:resolveUrl', {
+        platform: track.source, info: track.info || { id: track.id, songmid: track.id }, quality: quality(),
+        exclude: Array.from(failTried),
+      });
+    } catch (e) { res = { ok: false, error: (e && e.message) || String(e) }; }
+    switchInFlight = false;
+    if (my !== token || current !== track) return;
+    if (!res || !res.ok || !res.url) {
+      emit('stage', { text: '', track });
+      loading = false;
+      onPlayFailure((res && res.error) || msg, track);
+      return;
+    }
+    // 换源成功：装载新链接，保持原播放意图（播放 / 暂停）
+    failStreak = 0;
+    track.url = res.url;
+    track._srcId = res.sourceId || ''; track._srcName = res.sourceName || '';
+    activeSourceId = track._srcId; activeSourceName = track._srcName;
+    hasLoaded = true; metaReady = false; loading = true;
+    emit('stage', { text: '正在缓冲音频…', track });
+    pickAudioElement(res.url);
+    audio.src = res.url;
+    try { audio.load(); } catch (e) { /* ignore */ }
+    U.toast('当前音源播放失败，已自动切换音源：' + (res.sourceName || res.sourceId || '其他音源'), 'info', 2200);
+    if (wantPlay) resume(); else { loading = false; emit('state'); }
   }
 
   function onPlayFailure(msg, track) {

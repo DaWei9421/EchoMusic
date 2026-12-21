@@ -464,20 +464,23 @@ public class EchoBridge {
         }
     }
 
+    // 内置音源顺序与桌面端 main.js 保持一致（同时是默认回退顺序）
+    private static final String[] BUILTIN_SOURCE_IDS = {
+        "fish_music", "sanyuan_v999", "molan_v240", "xinghai_v3223", "huibi_agg", "jiexiang_v230",
+        "xingchen_v110", "qixian_dev112", "yezi_qingming", "kulao_v310", "dujia_v9", "anni_v7", "hyw_music", "hw_midautumn"
+    };
+
     private Object sourcesBuiltin() {
         JSONArray list = new JSONArray();
         try {
-            String code = readAssetText("www/sources/fish_music.js");
-            if (code != null && !code.isEmpty()) {
+            for (String id : BUILTIN_SOURCE_IDS) {
+                String code = readAssetText("www/sources/" + id + ".js");
+                if (code == null || code.isEmpty()) continue;
                 JSONObject s = new JSONObject();
-                s.put("id", "fish_music");
-                s.put("name", "fish_music");
-                s.put("description", "落雪音乐（LX Music）全五源聚合音源：酷我 / 网易云 / 酷狗 / QQ音乐 / 咪咕，解析播放链接并支持无损音质。");
-                s.put("version", "1.10.0");
-                s.put("author", "大鱼吃小鱼");
-                s.put("homepage", "https://m-api.ceseet.me/");
-                s.put("subscriptionUrl", "https://m-api.ceseet.me/script");
+                s.put("id", id);
+                s.put("name", id);
                 s.put("origin", "builtin");
+                if ("fish_music".equals(id)) s.put("subscriptionUrl", "https://m-api.ceseet.me/script");
                 s.put("code", code);
                 list.put(s);
             }
@@ -581,6 +584,7 @@ public class EchoBridge {
                         continue;
                     }
                     Map<String, String> respHeaders = new LinkedHashMap<>();
+                    JSONArray respSetCookies = new JSONArray();
                     Map<String, List<String>> rawHeaders = conn.getHeaderFields();
                     if (rawHeaders != null) {
                         for (Map.Entry<String, List<String>> en : rawHeaders.entrySet()) {
@@ -594,6 +598,9 @@ public class EchoBridge {
                                 }
                             }
                             respHeaders.put(en.getKey().toLowerCase(Locale.ROOT), vb.toString());
+                            if ("set-cookie".equalsIgnoreCase(en.getKey()) && vals != null) {
+                                for (String cv : vals) respSetCookies.put(cv);
+                            }
                         }
                     }
                     String contentType = conn.getContentType();
@@ -617,6 +624,7 @@ public class EchoBridge {
                     JSONObject h = new JSONObject();
                     for (Map.Entry<String, String> en : respHeaders.entrySet()) h.put(en.getKey(), en.getValue());
                     o.put("headers", h);
+                    o.put("setCookie", respSetCookies);
                     o.put("contentType", contentType);
                     o.put("bodyBase64", b64e(decoded));
                     return o;

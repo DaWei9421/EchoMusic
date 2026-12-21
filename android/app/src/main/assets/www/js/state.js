@@ -36,6 +36,7 @@
         playbackRate: 1, lyricOffsetMs: 0, eqPreset: 'off',
       },
       liked: [], recent: [], playlists: [], localFolders: [], localTracks: [], downloads: [],
+      wyLiked: [], wyLikedPid: '', wyLikedAt: 0, wyTotal: 0,
       disliked: [], customLyrics: {}, stats: { plays: 0, seconds: 0, daily: {}, dailySec: {}, tracks: {} },
       queue: [], currentIndex: -1, currentKey: '', position: 0,
     };
@@ -67,6 +68,7 @@
       liked: S.liked, recent: S.recent, playlists: S.playlists, localFolders: S.localFolders,
       localTracks: S.localTracks.map(slim), downloads: S.downloads.map(slim),
       disliked: S.disliked, customLyrics: S.customLyrics, stats: S.stats,
+      wyLiked: S.wyLiked, wyLikedPid: S.wyLikedPid, wyLikedAt: S.wyLikedAt, wyTotal: S.wyTotal,
       queue: S.queue.map(slim), currentIndex: S.currentIndex, currentKey: S.currentKey, position: S.position,
     };
   }
@@ -85,6 +87,10 @@
     });
     S.playlists.forEach(p => { if (!p.id) p.id = U.uid('pl'); if (!Array.isArray(p.tracks)) p.tracks = []; if (!p.createdAt) p.createdAt = Date.now(); });
     S.liked = S.liked.filter(t => t && t.key);
+    S.wyLiked = Array.isArray(data.wyLiked) ? data.wyLiked.filter(t => t && t.key) : [];
+    S.wyLikedPid = data.wyLikedPid ? String(data.wyLikedPid) : '';
+    S.wyLikedAt = Number(data.wyLikedAt) || 0;
+    S.wyTotal = Number(data.wyTotal) || 0;
     S.recent = S.recent.filter(t => t && t.key);
     S.queue = S.queue.filter(t => t && t.key);
     S.disliked = Array.isArray(data.disliked) ? data.disliked.filter(x => typeof x === 'string') : [];

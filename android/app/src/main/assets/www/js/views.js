@@ -99,7 +99,7 @@
     document.querySelectorAll('#view .track-row, #view .duo-item').forEach(row => {
       const btn = row.querySelector('.like-btn');
       if (!btn) return;
-      const liked = St.isLiked(row.dataset.key);
+      const liked = St.isLiked(row.dataset.key) || row.dataset.remoteLiked === '1';
       btn.classList.toggle('liked', liked);
       btn.innerHTML = icon(liked ? 'heart-fill' : 'heart');
       btn.title = liked ? '取消喜欢' : '喜欢';
@@ -122,11 +122,12 @@
     const cur = P.getCurrent();
     const playing = P.isPlaying();
     const rows = tracks.map((t, i) => {
-      const liked = St.isLiked(t.key);
+      const liked = typeof opts.isLiked === 'function' ? !!opts.isLiked(t) : St.isLiked(t.key);
+      const remoteOnly = liked && !St.isLiked(t.key);
       const active = !!cur && cur.key === t.key;
       const tags = (opts.hideSource ? '' : U.srcBadge(t.source)) + (t.source === 'local' && t.format ? '<span class="tr-fmt">' + esc(t.format) + '</span>' : '') +
         (t.reason ? '<span class="reason-tag" title="推荐理由">' + icon('spark') + esc(t.reason) + '</span>' : '');
-      return '<div class="track-row' + (active ? ' active' : '') + (active && playing ? ' playing' : '') + '" data-key="' + esc(t.key) + '" data-idx="' + i + '">' +
+      return '<div class="track-row' + (active ? ' active' : '') + (active && playing ? ' playing' : '') + '" data-key="' + esc(t.key) + '" data-idx="' + i + '"' + (remoteOnly ? ' data-remote-liked="1"' : '') + '>' +
         '<div class="tr-idx">' +
           '<span class="tr-num">' + String(i + 1).padStart(2, '0') + '</span>' +
           '<span class="tr-play">' + icon('play', 'use-play') + icon('pause', 'use-pause') + '</span>' +
@@ -165,6 +166,7 @@
       if (btn) {
         const act = btn.dataset.act;
         if (act === 'like') {
+          if (typeof opts.onLike === 'function') { opts.onLike(t, btn, row); return; }
           const liked = St.toggleLike(t);
           U.toast(liked ? '已添加到我喜欢的音乐' : '已取消喜欢', liked ? 'success' : 'info', 1400);
           return;
@@ -218,12 +220,15 @@
   /* ---------- 右键菜单 ---------- */
   V.openTrackMenu = function (x, y, track, list, index, opts) {
     opts = opts || {};
-    const liked = St.isLiked(track.key);
+    const liked = typeof opts.isLiked === 'function' ? !!opts.isLiked(track) : St.isLiked(track.key);
     const items = [
       { label: '立即播放', icon: 'play', onClick: () => P.playList(list || [track], index || 0, { restart: true }) },
       { label: '下一首播放', icon: 'plus', onClick: () => P.enqueueNext(track) },
       { type: 'sep' },
-      { label: liked ? '取消喜欢' : '喜欢', icon: liked ? 'heart-fill' : 'heart', onClick: () => St.toggleLike(track) },
+      { label: liked ? '取消喜欢' : '喜欢', icon: liked ? 'heart-fill' : 'heart', onClick: () => {
+        if (typeof opts.onLike === 'function') opts.onLike(track);
+        else St.toggleLike(track);
+      } },
       { label: St.isDisliked(track.key) ? '取消「不感兴趣」' : '不感兴趣（减少同类推荐）', icon: 'dislike', onClick: () => {
         const d = St.toggleDislike(track);
         U.toast(d ? '已标记「不感兴趣」，之后会减少同类推荐' : '已取消「不感兴趣」标记', 'info', 1600);

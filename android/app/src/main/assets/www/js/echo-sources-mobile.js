@@ -556,20 +556,29 @@
     var saved = loadRecords();
     state.records = saved || [];
     var meta = loadMeta();
-    var fishMeta = builtinCache.fish_music || null;
-    if (fishMeta && !meta.fishRemoved && !state.records.some(function (r) { return r.id === 'fish_music'; })) {
-      state.records.unshift({
-        id: 'fish_music', name: fishMeta.name || 'fish_music', description: fishMeta.description || '',
-        version: fishMeta.version || '', author: fishMeta.author || '', homepage: fishMeta.homepage || '',
-        origin: 'builtin', enabled: true, subscriptionUrl: fishMeta.subscriptionUrl || '', platforms: {}, addedAt: Date.now(), error: '',
+    var removed = meta.builtinRemoved || {};
+    if (meta.fishRemoved) removed.fish_music = true;
+    // 把随 APK 打包的内置音源全部登记进来（保持原生返回顺序 = 默认回退顺序），已删除的内置源不再加回
+    Object.keys(builtinCache).forEach(function (id) {
+      if (removed[id]) return;
+      if (state.records.some(function (r) { return r.id === id; })) return;
+      var info = builtinCache[id] || {};
+      var pm = parseScriptMeta(info.code || '', info.name || id);
+      state.records.push({
+        id: id, name: pm.name || info.name || id, description: pm.description || info.description || '',
+        version: pm.version || info.version || '', author: pm.author || info.author || '', homepage: pm.homepage || info.homepage || '',
+        origin: 'builtin', enabled: true, subscriptionUrl: info.subscriptionUrl || '', platforms: {}, addedAt: Date.now(), error: '',
       });
-    }
+    });
+    var pending = [];
     for (var i = 0; i < state.records.length; i++) {
       var rec = state.records[i];
       rec.platforms = rec.platforms || {};
       rec.loaded = false;
-      if (rec.enabled) await loadInstance(rec);
+      if (rec.enabled) pending.push(loadInstance(rec));
     }
+    // 各音源实例互相隔离，并行初始化可缩短启动等待
+    if (pending.length) await Promise.all(pending);
     saveRecords();
   }
 
@@ -589,17 +598,24 @@
     };
   }
 
-  function firstEnabledSource(platform, action) {
+  function enabledSourceCandidates(platform, action, exclude) {
+    var out = [];
+    var skip = Array.isArray(exclude) ? exclude : [];
     for (var i = 0; i < state.records.length; i++) {
       var rec = state.records[i];
       if (!rec.enabled || !rec.loaded || rec.error) continue;
+      if (skip.indexOf(rec.id) !== -1) continue;
       var p = rec.platforms && rec.platforms[platform];
       if (!p) continue;
       if (action && Array.isArray(p.actions) && !p.actions.includes(action)) continue;
       if (!state.instances.has(rec.id)) continue;
-      return rec;
+      out.push(rec);
     }
-    return null;
+    return out;
+  }
+
+  function firstEnabledSource(platform, action, exclude) {
+    return enabledSourceCandidates(platform, action, exclude)[0] || null;
   }
 
   /* ============================== 结果归一化（与桌面端一致） ============================== */
@@ -649,15 +665,16 @@
     var keyword = String(data.keyword || '').trim();
     var limit = Math.max(1, Math.min(50, Number(data.limit) || 30));
     if (platform === 'demo' || platform === 'local' || !keyword) return window.__echoNativeInvoke('sources:search', data);
-    var rec = firstEnabledSource(platform, 'search');
+    // 按启用顺序尝试所有支持搜索的音源，报错或无结果立刻试下一个
+    var candidates = enabledSourceCandidates(platform, 'search');
     var srcErr = '';
-    if (rec) {
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var rec = candidates[ci];
       try {
-        var res = await invokeSource(rec, { source: platform, action: 'search', info: { keyword: keyword, page: Math.max(1, Number(data.page) || 1), limit: limit } });
+        var res = await invokeSource(rec, { source: platform, action: 'search', info: { keyword: keyword, page: Math.max(1, Number(data.page) || 1), limit: limit } }, 8000);
         var rawList = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : []);
         var list = rawList.map(function (it) { return normalizeSearchItem(it, platform); }).filter(Boolean);
-        if (list.length) return { ok: true, list: list, mode: 'source', sourceId: rec.id };
-        srcErr = '音源没有搜索到相关歌曲';
+        if (list.length) return { ok: true, list: list, mode: 'source', sourceId: rec.id, sourceName: rec.name };
       } catch (e) {
         srcErr = (e && e.message) || String(e);
       }
@@ -678,26 +695,33 @@
     var info = data.info || {};
     if (platform === 'demo' || platform === 'local') return window.__echoNativeInvoke('sources:resolveUrl', data);
     var quality = data.quality || '128k';
-    var rec = firstEnabledSource(platform, 'musicUrl');
-    var srcErr = '';
-    if (rec) {
+    var exclude = Array.isArray(data.exclude) ? data.exclude : [];
+    // 逐个源尝试（短路返回）：某个源解析失败/超时/返回空链接时，立刻尝试下一个源
+    var candidates = enabledSourceCandidates(platform, 'musicUrl', exclude);
+    var failures = [];
+    var startedAt = Date.now();
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var rec = candidates[ci];
+      var remaining = 30000 - (Date.now() - startedAt);
+      if (remaining < 1200) { failures.push(rec.name + '：总等待超时'); break; }
       try {
-        var res = await invokeSource(rec, { source: platform, action: 'musicUrl', info: { type: quality, quality: quality, musicInfo: info } });
+        var res = await invokeSource(rec, { source: platform, action: 'musicUrl', info: { type: quality, quality: quality, musicInfo: info } }, Math.min(9000, remaining));
         var url = typeof res === 'string' ? res : (res && (res.url || res.musicUrl || res.data)) || '';
-        if (url && typeof url === 'string') return { ok: true, url: url, sourceId: rec.id, sourceName: rec.name };
-        srcErr = '音源没有返回可用的播放链接（可能受版权限制或该音质不可用）';
+        if (url && typeof url === 'string') return { ok: true, url: url.trim(), sourceId: rec.id, sourceName: rec.name, tried: failures.length };
+        failures.push(rec.name + '：没有返回可用的播放链接');
       } catch (e) {
-        srcErr = (e && e.message) || String(e);
+        failures.push(rec.name + '：' + ((e && e.message) || String(e)));
       }
-    } else {
-      srcErr = '当前没有已启用的音源支持解析该平台播放链接';
     }
+    var srcErr = failures.length
+      ? (exclude.length ? '已尝试所有可用音源，均无法播放该歌曲（' : '所有可用音源解析失败（共尝试 ' + failures.length + ' 个）：') + failures.slice(0, 4).join('；') + (failures.length > 4 ? '…' : '') + (exclude.length ? '）' : '')
+      : '当前没有已启用的音源支持解析该平台播放链接';
     try {
       var fb = await window.__echoNativeInvoke('sources:resolveUrl', data);
       if (fb && fb.ok) return fb;
-      return { ok: false, error: '音源解析失败：' + (srcErr || (fb && fb.error) || '未知错误') };
+      return { ok: false, error: failures.length ? srcErr : ('音源解析失败：' + (srcErr || (fb && fb.error) || '未知错误')) };
     } catch (e) {
-      return { ok: false, error: '音源解析失败：' + (srcErr || (e && e.message) || '未知错误') };
+      return { ok: false, error: failures.length ? srcErr : ('音源解析失败：' + (srcErr || (e && e.message) || '未知错误')) };
     }
   }
 
@@ -706,15 +730,17 @@
     var platform = String(data.platform || '');
     var info = data.info || {};
     if (platform === 'demo' || platform === 'local') return window.__echoNativeInvoke('sources:lyric', data);
-    var rec = firstEnabledSource(platform, 'lyric');
-    if (rec) {
+    // 按启用顺序尝试支持歌词的音源，失败或空歌词则换下一个
+    var candidates = enabledSourceCandidates(platform, 'lyric');
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var rec = candidates[ci];
       try {
-        var res = await invokeSource(rec, { source: platform, action: 'lyric', info: { musicInfo: info } });
+        var res = await invokeSource(rec, { source: platform, action: 'lyric', info: { musicInfo: info } }, 8000);
         var out = null;
         if (typeof res === 'string' && res.trim()) out = { lyric: res, tlyric: '' };
         else if (res && typeof res === 'object') out = { lyric: res.lyric || res.lrc || '', tlyric: res.tlyric || '' };
-        if (out && (out.lyric || out.tlyric)) return Object.assign({ ok: true }, out);
-      } catch (e) { /* 回退内置接口 */ }
+        if (out && (out.lyric || out.tlyric)) return Object.assign({ ok: true, sourceId: rec.id }, out);
+      } catch (e) { /* 尝试下一个音源 */ }
     }
     return window.__echoNativeInvoke('sources:lyric', data);
   }
@@ -758,7 +784,9 @@
     stopInstance(id);
     if (rec.origin === 'builtin') {
       var meta = loadMeta();
-      meta.fishRemoved = true;
+      if (!meta.builtinRemoved || typeof meta.builtinRemoved !== 'object') meta.builtinRemoved = {};
+      meta.builtinRemoved[id] = true;
+      if (id === 'fish_music') meta.fishRemoved = true;
       writeJSON(LS_META, meta);
     } else {
       var codes = loadCodes();

@@ -872,6 +872,18 @@
     window.echoAPI.invoke('win:isMaximized').then(applyWinState).catch(() => {});
     setInterval(tick, 250);
     if (S.settings.desktopLyric) setDesktopLyric(true);
+    // 已登录网易云时，后台自动同步「我喜欢的音乐」歌单（仅元数据，播放仍走内置音源）
+    if (window.EchoNetEase && window.EchoNetEase.ready) {
+      window.EchoNetEase.ready.then(() => {
+        if (!window.EchoNetEase.isLoggedIn || !window.EchoNetEase.isLoggedIn()) return;
+        if (!V.syncWyLiked) return;
+        V.syncWyLiked(false).then(res => {
+          if (!res || !res.ok) return;
+          if (V.route && V.route.name === 'liked') V.rerender();
+          else refreshSidebar();
+        }).catch(() => {});
+      });
+    }
   }
 
   E.app = {

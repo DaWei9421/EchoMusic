@@ -10,6 +10,44 @@
     return q ? q.label + '（' + (id === 'flac' ? 'FLAC' : id.toUpperCase()) + '）' : id;
   }
 
+  /* ============ 网易云账号（设置页） ============ */
+  function wyAccountHtml() {
+    const ne = window.EchoNetEase;
+    const st = ne && ne.status ? ne.status() : { loggedIn: false, invalid: false };
+    if (st.loggedIn) {
+      const p = st.profile || {};
+      const avatar = p.avatarUrl
+        ? '<img src="' + esc(p.avatarUrl) + '" alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none;background:var(--bg-3,#eee)" onerror="this.style.visibility=\'hidden\'">'
+        : '<div style="width:38px;height:38px;border-radius:50%;background:var(--bg-3,#eee);display:flex;align-items:center;justify-content:center;flex:none;color:var(--text-2)">' + icon('music') + '</div>';
+      const name = p.nickname || '已登录网易云';
+      const pid = st.pid ? String(st.pid) : '';
+      const desc = '网易云账号已连接' + (p.uid ? '（UID ' + p.uid + '）' : '') + '，心动模式将优先使用网易云心动推荐';
+      const pidLine = pid
+        ? '「我喜欢的音乐」歌单 ID：<b style="color:var(--text-1,inherit)">' + esc(pid) + '</b>'
+        : '「我喜欢的音乐」歌单 ID：尚未获取（点击右侧「刷新资料」或在心动模式下自动获取）';
+      return '<div style="display:flex;align-items:center;gap:12px;min-width:0">' + avatar +
+        '<div style="min-width:0"><div class="set-row-label" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + esc(name) +
+          '<span class="chip green" style="display:inline-flex;align-items:center;gap:3px">' + icon('check') + '已登录</span></div>' +
+        '<div class="set-row-desc">' + esc(desc) + '</div>' +
+        '<div class="set-row-desc">' + pidLine + '</div></div></div>';
+    }
+    const label = st.invalid ? '网易云登录已失效' : '未登录网易云账号';
+    const desc = st.invalid
+      ? '登录凭据已过期，请重新扫码登录；失效期间心动模式会回退为本地推荐'
+      : '扫码登录后，心动模式将优先使用网易云心动推荐接口；未登录或接口不可用时自动回退为本地推荐';
+    return '<div class="set-row-label">' + esc(label) + '</div><div class="set-row-desc">' + esc(desc) + '</div>';
+  }
+
+  function wyActionsHtml() {
+    const ne = window.EchoNetEase;
+    const st = ne && ne.status ? ne.status() : { loggedIn: false, invalid: false };
+    if (st.loggedIn) {
+      return '<button class="btn sm ghost" data-set="netease-refresh">' + icon('refresh') + '刷新资料</button>' +
+        '<button class="btn sm ghost danger" data-set="netease-logout">' + icon('close') + '退出登录</button>';
+    }
+    return '<button class="btn sm primary" data-set="netease-login">' + icon('music') + (st.invalid ? '重新登录' : '扫码登录') + '</button>';
+  }
+
   /* ============ 自定义源 ============ */
   async function importSourceFile() {
     const res = await window.echoAPI.invoke('sources:importFile');
@@ -304,6 +342,12 @@
         '<div class="page-head"><div><h1 class="page-title">设置</h1><p class="page-sub">外观、播放、下载与本地曲库</p></div></div>' +
         '<div class="set-wrap">' +
 
+          '<div class="set-group"><div class="set-group-title">' + icon('music') + '网易云账号</div><div class="set-card">' +
+            '<div class="set-row"><div class="set-row-info" id="wy-account-box">' + wyAccountHtml() + '</div>' +
+              '<div class="set-row-ctrl" id="wy-account-ctrl">' + wyActionsHtml() + '</div></div>' +
+            '<div class="set-row"><div class="set-row-info"><div class="set-row-desc">登录凭据仅保存在本机（桌面端加密存储），仅用于获取网易云心动推荐，可随时退出登录；本应用不会上传你的账号信息。</div></div></div>' +
+          '</div></div>' +
+
           '<div class="set-group"><div class="set-group-title">' + icon('sun') + '外观</div><div class="set-card">' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">主题模式</div><div class="set-row-desc">浅色、深色，或跟随系统自动切换</div></div>' +
               '<div class="set-row-ctrl"><div class="theme-cards">' +
@@ -364,7 +408,7 @@
 
           '<div class="set-group"><div class="set-group-title">' + icon('shield') + '数据与关于</div><div class="set-card">' +
             '<div class="about-card"><div class="about-logo">' + icon('music') + '</div>' +
-              '<div style="flex:1;min-width:0"><div class="about-name">Music</div><div class="about-ver">版本 v' + esc(info.version || '1.3.0') + ' · 黑胶质感音乐播放器 · 本地优先 · 无社交 / 无云村</div></div></div>' +
+              '<div style="flex:1;min-width:0"><div class="about-name">Music</div><div class="about-ver">版本 v' + esc(info.version || '1.3.2') + ' · 黑胶质感音乐播放器 · 本地优先 · 无社交 / 无云村</div></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">数据目录</div><div class="set-row-desc">歌单、收藏、播放记录、本地曲库索引与音源脚本都保存在这里</div></div>' +
               '<div class="set-row-ctrl"><span class="path-chip" title="' + esc(info.userData || '') + '">' + esc(info.userData || '—') + '</span><button class="btn sm ghost" data-set="open-userdata">' + icon('folder') + '打开</button></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">备份与恢复</div><div class="set-row-desc">将所有歌单、收藏、播放记录、设置、音源脚本导出为一个 JSON 备份文件；恢复后会覆盖当前数据并重新载入界面</div></div>' +
@@ -382,6 +426,17 @@
     el.innerHTML = html;
     const root = el.querySelector('.view-inner');
 
+    // 网易云会话在启动后异步载入，载入完成后再刷新一次账号区域
+    if (window.EchoNetEase && window.EchoNetEase.ready && window.EchoNetEase.ready.then) {
+      window.EchoNetEase.ready.then(() => {
+        const box = root.querySelector('#wy-account-box');
+        const ctrl = root.querySelector('#wy-account-ctrl');
+        if (!box || !document.body.contains(box)) return;
+        box.innerHTML = wyAccountHtml();
+        if (ctrl) ctrl.innerHTML = wyActionsHtml();
+      });
+    }
+
     root.addEventListener('click', async e => {
       const tc = e.target.closest('.theme-card');
       if (tc) { St.setTheme(tc.dataset.mode); V.rerender(); return; }
@@ -392,6 +447,68 @@
       const btn = e.target.closest('[data-set]');
       if (!btn) return;
       const act = btn.dataset.set;
+      if (act === 'netease-login') {
+        if (!window.EchoNetEase) { U.toast('网易云模块未加载', 'error'); return; }
+        window.EchoNetEase.openLogin({
+          onLogin: async () => {
+            try { await window.EchoNetEase.refreshAccount(); } catch (err) { /* ignore */ }
+            let likedN = -1;
+            try {
+              const r = V.syncWyLiked ? await V.syncWyLiked(true) : null;
+              if (r && r.ok) likedN = (r.tracks && r.tracks.length) || 0;
+            } catch (err) { /* ignore */ }
+            const box = root.querySelector('#wy-account-box');
+            const ctrl = root.querySelector('#wy-account-ctrl');
+            if (box) box.innerHTML = wyAccountHtml();
+            if (ctrl) ctrl.innerHTML = wyActionsHtml();
+            const st = window.EchoNetEase.status ? window.EchoNetEase.status() : {};
+            if (st && st.loggedIn) {
+              U.toast('已登录并关联「我喜欢的音乐」' + (st.pid ? '歌单 ID：' + st.pid : '') +
+                (likedN >= 0 ? '，已同步喜欢歌曲 ' + likedN + ' 首' : ''), 'success', 3000);
+              if (V.route && V.route.name === 'liked') V.rerender();
+            }
+          },
+        });
+        return;
+      }
+      if (act === 'netease-refresh') {
+        if (!window.EchoNetEase) return;
+        btn.disabled = true;
+        try {
+          const st = await window.EchoNetEase.refreshAccount();
+          const box = root.querySelector('#wy-account-box');
+          const ctrl = root.querySelector('#wy-account-ctrl');
+          if (box) box.innerHTML = wyAccountHtml();
+          if (ctrl) ctrl.innerHTML = wyActionsHtml();
+          if (st && st.loggedIn) {
+            let likedRes = null;
+            try { likedRes = V.syncWyLiked ? await V.syncWyLiked(true) : null; } catch (err) { /* ignore */ }
+            const likedOk = !!(likedRes && likedRes.ok);
+            const likedN = likedOk ? ((likedRes.tracks && likedRes.tracks.length) || 0) : 0;
+            const tail = likedOk ? ('，已同步喜欢歌曲 ' + likedN + ' 首') : ('，喜欢列表同步失败：' + ((likedRes && likedRes.error) || '未知错误'));
+            U.toast((st.pid ? ('已刷新，喜欢歌单 ID：' + st.pid) : '已刷新，但未获取到「我喜欢的音乐」歌单 ID') + tail, likedOk ? 'success' : 'info', 3200);
+            if (V.route && V.route.name === 'liked') V.rerender();
+          } else {
+            U.toast('网易云登录已失效，请重新扫码登录', 'error');
+          }
+        } finally { btn.disabled = false; }
+        return;
+      }
+      if (act === 'netease-logout') {
+        if (!window.EchoNetEase) return;
+        const ok = await U.confirmDialog({ title: '退出网易云登录', message: '退出后将无法使用网易云心动推荐，心动模式会回退为本地推荐。确定退出登录吗？', okText: '退出登录', cancelText: '取消', danger: true, icon: 'warn' });
+        if (!ok) return;
+        await window.EchoNetEase.logout();
+        S.wyLiked = []; S.wyLikedAt = 0; S.wyLikedPid = ''; S.wyTotal = 0;
+        St.save();
+        const box = root.querySelector('#wy-account-box');
+        const ctrl = root.querySelector('#wy-account-ctrl');
+        if (box) box.innerHTML = wyAccountHtml();
+        if (ctrl) ctrl.innerHTML = wyActionsHtml();
+        if (V.route && V.route.name === 'liked') V.rerender();
+        U.toast('已退出网易云账号', 'success', 1500);
+        return;
+      }
       if (act === 'add-folder') { V.addLocalFolder(); return; }
       if (act === 'rescan') { V.rescanLocal(); return; }
       if (act === 'open-dl-dir') { V.openDownloadDir(); return; }
