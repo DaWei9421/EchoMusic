@@ -174,12 +174,17 @@ class SourceManager {
     };
     const sandbox = {
       lx,
-      console: {
-        log: (...a) => console.log('[source:' + def.id + ']', ...a),
-        info: (...a) => console.log('[source:' + def.id + ']', ...a),
-        warn: (...a) => console.warn('[source:' + def.id + ']', ...a),
-        error: (...a) => console.warn('[source:' + def.id + ']', ...a),
-      },
+      console: (() => {
+        const tag = '[source:' + def.id + ']';
+        const noop = () => {};
+        const out = (...a) => console.log(tag, ...a);
+        const err = (...a) => console.warn(tag, ...a);
+        return {
+          log: out, info: out, debug: out, warn: err, error: err,
+          group: out, groupCollapsed: out, groupEnd: noop, table: out,
+          time: noop, timeEnd: noop, trace: out, dir: out, count: noop, assert: noop,
+        };
+      })(),
       Buffer, URL, URLSearchParams, TextEncoder, TextDecoder, atob, btoa, performance,
       setTimeout: (fn, ms, ...args) => { const id = setTimeout(() => { timers.delete(id); try { fn(...args); } catch (e) { console.warn('[source] timer error', e.message); } }, ms); timers.add(id); return id; },
       clearTimeout: id => { timers.delete(id); clearTimeout(id); },
