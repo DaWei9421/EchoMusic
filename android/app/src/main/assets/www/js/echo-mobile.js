@@ -96,7 +96,7 @@
   if (!window.__ECHO_MOBILE__) return;
   if (window.__echoMobileUI) return;
   const ROOT_TABS = ['discover', 'search', 'liked', 'mine'];
-  const ui = { inited: false, lpSlider: null, lastRoute: '', timer: 0 };
+  const ui = { inited: false, lpSlider: null, lastRoute: '', timer: 0, suppressClick: false };
   window.__echoMobileUI = ui;
 
   function q(sel, root) {
@@ -143,6 +143,82 @@
     s.setAttribute('viewBox', '0 0 24 24');
     s.innerHTML = inner;
     svg.appendChild(s);
+  }
+
+  /* ---------- 原生安全区（状态栏 / 导航栏与 WebView 的实际重叠量） ---------- */
+  ui.applyInsets = function () {
+    if (!window.echoAPI || typeof window.echoAPI.invoke !== 'function') return;
+    try {
+      Promise.resolve(window.echoAPI.invoke('ui:insets', {})).then(function (r) {
+        if (!r || r.ok === false) return;
+        const root = document.documentElement;
+        const top = Math.max(0, Math.round(Number(r.top) || 0));
+        const bottom = Math.max(0, Math.round(Number(r.bottom) || 0));
+        root.style.setProperty('--m-safe-top', top + 'px');
+        root.style.setProperty('--m-safe-bottom', bottom + 'px');
+      }).catch(function () { /* ignore */ });
+    } catch (e) { /* ignore */ }
+  };
+
+  /* ---------- 底部迷你播放条：左右滑动切歌 ---------- */
+  function bindPlayerSwipe(pb) {
+    const THRESHOLD = 48; // 触发切歌的最小横向位移（px）
+    let sx = 0, sy = 0, dx = 0, active = false, dragging = false, pid = -1, st = 0;
+    const reset = function () {
+      pb.classList.remove('m-swiping');
+      pb.style.transform = '';
+      active = false; dragging = false; pid = -1;
+    };
+    pb.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 1) { reset(); return; }
+      const t = e.touches[0];
+      sx = t.clientX; sy = t.clientY; dx = 0; st = Date.now();
+      active = true; dragging = false; pid = t.identifier;
+    }, { passive: true });
+    pb.addEventListener('touchmove', function (e) {
+      if (!active) return;
+      let t = null;
+      for (let i = 0; i < e.touches.length; i++) {
+        if (e.touches[i].identifier === pid) { t = e.touches[i]; break; }
+      }
+      if (!t) return;
+      const mx = t.clientX - sx, my = t.clientY - sy;
+      if (!dragging) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        if (Math.abs(mx) <= Math.abs(my)) { active = false; return; } // 纵向滑动交给页面滚动
+        dragging = true;
+        pb.classList.add('m-swiping');
+      }
+      if (e.cancelable) e.preventDefault();
+      dx = Math.max(-96, Math.min(96, mx));
+      pb.style.transform = 'translateX(' + (dx * 0.55).toFixed(1) + 'px)';
+    }, { passive: false });
+    const finish = function () {
+      if (!active) { reset(); return; }
+      const wasDrag = dragging;
+      const delta = dx;
+      const elapsed = Date.now() - st;
+      reset();
+      if (!wasDrag) return;
+      ui.suppressClick = true;
+      setTimeout(function () { ui.suppressClick = false; }, 360);
+      const fast = elapsed < 260 && Math.abs(delta) > 24;
+      if (Math.abs(delta) < THRESHOLD && !fast) return;
+      const P = window.E && E.player;
+      if (!P) return;
+      try {
+        if (delta < 0) P.next();      // 左滑：下一首
+        else P.prev(true);            // 右滑：上一首
+      } catch (err) { /* ignore */ }
+    };
+    pb.addEventListener('touchend', finish, { passive: true });
+    pb.addEventListener('touchcancel', finish, { passive: true });
+    pb.addEventListener('click', function (e) {
+      if (!ui.suppressClick) return;
+      ui.suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
   }
 
   /* ---------- 顶部返回 / 底部 Tab / 播放条增强 / 歌词页进度 ---------- */
@@ -203,6 +279,10 @@
         if (e.target.closest && e.target.closest('#pb-like')) return;
         if (E.app && E.app.openLyricPage) E.app.openLyricPage();
       });
+    }
+    if (pb && !pb.dataset.mSwipeBound) {
+      pb.dataset.mSwipeBound = '1';
+      bindPlayerSwipe(pb);
     }
     const left = q('#lyric-page .lp-left');
     if (left && !q('#lp-mprog')) {
@@ -472,6 +552,11 @@
     observeCtx();
     syncChrome();
     syncPlayerUI();
+    ui.applyInsets();
+    [120, 500, 1200].forEach(function (ms) { setTimeout(function () { ui.applyInsets(); }, ms); });
+    window.addEventListener('resize', function () { ui.applyInsets(); });
+    window.addEventListener('orientationchange', function () { setTimeout(function () { ui.applyInsets(); }, 260); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) ui.applyInsets(); });
     ui.timer = setInterval(function () {
       syncPlayerUI();
       if (ui.lastRoute !== curRoute()) syncChrome();

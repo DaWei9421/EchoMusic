@@ -30,6 +30,8 @@
     if (now - lastMediaAt < 300) return;
     lastMediaAt = now;
     if (action === 'playpause' || action === 'toggle') P.toggle();
+    else if (action === 'play') { if (!P.isPlaying()) P.toggle(); }
+    else if (action === 'pause') { if (P.isPlaying()) P.toggle(); }
     else if (action === 'next') P.next();
     else if (action === 'prev') P.prev();
     else if (action === 'stop') { if (P.isPlaying()) P.toggle(); }
@@ -39,8 +41,8 @@
     if (!('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
     const set = (a, fn) => { try { ms.setActionHandler(a, fn); } catch (e) { /* ignore */ } };
-    set('play', () => mediaAction('playpause'));
-    set('pause', () => mediaAction('playpause'));
+    set('play', () => mediaAction('play'));
+    set('pause', () => mediaAction('pause'));
     set('stop', () => mediaAction('stop'));
     set('previoustrack', () => mediaAction('prev'));
     set('nexttrack', () => mediaAction('next'));
@@ -368,10 +370,10 @@
     if (volSlider) volSlider.set(S.settings.muted ? 0 : S.settings.volume);
 
     updateMediaSession(playing);
-    const tkey = (playing ? '1' : '0') + '|' + (cur ? cur.name : '');
+    const tkey = (playing ? '1' : '0') + '|' + (cur ? cur.name : '') + '|' + (cur ? (cur.artist || '') : '');
     if (traySent !== tkey) {
       traySent = tkey;
-      try { window.echoAPI.invoke('tray:state', { playing: playing, title: cur ? cur.name : '' }); } catch (e) { /* ignore */ }
+      try { window.echoAPI.invoke('tray:state', { playing: playing, title: cur ? cur.name : '', artist: cur ? (cur.artist || '') : '' }); } catch (e) { /* ignore */ }
     }
 
     refreshLyricPageState();
@@ -764,7 +766,17 @@
     St.on('theme', () => {
       lastPayloadStr = '';
       pushDesktopLyric(true);
+      syncNativeTheme();
     });
+  }
+
+  // 安卓端：同步状态栏/导航栏图标明暗，适配浅色/深色主题
+  function syncNativeTheme() {
+    if (!window.__ECHO_MOBILE__) return;
+    try {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      window.echoAPI.invoke('ui:theme', { dark: dark });
+    } catch (e) { /* ignore */ }
   }
 
   function bindPlayerEvents() {
@@ -872,6 +884,7 @@
 
     booted = true;
     P.restore();
+    syncNativeTheme();
     renderSidePlaylists();
     refreshPlayer();
     navigate({ name: 'discover' });

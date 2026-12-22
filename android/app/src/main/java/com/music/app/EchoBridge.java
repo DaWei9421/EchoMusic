@@ -5,11 +5,16 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Insets;
+import android.graphics.Rect;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
@@ -44,8 +49,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPInputStream;
@@ -88,6 +95,7 @@ public class EchoBridge {
         if (!this.musicDir.exists()) this.musicDir.mkdirs();
         this.coversDir = new File(act.getFilesDir(), "covers");
         if (!this.coversDir.exists()) this.coversDir.mkdirs();
+        PlaybackService.setBridge(this);
     }
 
     /* ------------------------------ 桥接调度 ------------------------------ */
@@ -127,6 +135,70 @@ public class EchoBridge {
         web.post(() -> {
             try { web.evaluateJavascript(js, null); } catch (Exception e) { /* ignore */ }
         });
+    }
+
+    /** 原生通知栏 / 锁屏媒体按钮 → 渲染层 media:key 事件 */
+    public void emitMediaKey(final String action) {
+        if (web == null) return;
+        final String js = "window.__echoBridge&&window.__echoBridge._emit('media:key'," + JSONObject.quote(action) + ")";
+        web.post(() -> {
+            try { web.evaluateJavascript(js, null); } catch (Exception e) { /* ignore */ }
+        });
+    }
+
+    /**
+     * 计算状态栏 / 导航栏与 WebView 的实际重叠量（CSS px），供前端设置安全区留白。
+     * 兼容 edge-to-edge（WebView 顶到屏幕最上沿）与普通窗口（WebView 已在状态栏下方）两种模式。
+     */
+    private Object uiInsets() {
+        final JSONObject o = ok();
+        final CountDownLatch latch = new CountDownLatch(1);
+        try {
+            act.runOnUiThread(() -> {
+                try {
+                    if (web == null || web.getHeight() <= 0) return;
+                    int[] loc = new int[2];
+                    web.getLocationOnScreen(loc);
+                    float density = act.getResources().getDisplayMetrics().density;
+                    if (density <= 0) density = 1f;
+                    int screenH;
+                    int statusH = 0, navH = 0;
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        WindowManager wm = act.getWindowManager();
+                        Rect bounds = wm.getCurrentWindowMetrics().getBounds();
+                        screenH = bounds.height();
+                        WindowInsets wi = wm.getCurrentWindowMetrics().getWindowInsets();
+                        Insets sb = wi.getInsets(WindowInsets.Type.statusBars());
+                        Insets nb = wi.getInsets(WindowInsets.Type.navigationBars());
+                        statusH = sb.top;
+                        navH = nb.bottom;
+                    } else {
+                        android.util.DisplayMetrics dm = act.getResources().getDisplayMetrics();
+                        screenH = dm.heightPixels;
+                        WindowInsets wi = act.getWindow().getDecorView().getRootWindowInsets();
+                        if (wi != null) {
+                            statusH = wi.getSystemWindowInsetTop();
+                            navH = wi.getSystemWindowInsetBottom();
+                        }
+                    }
+                    int webTop = loc[1];
+                    int webBottom = webTop + web.getHeight();
+                    int topOverlap = Math.max(0, statusH - Math.max(0, webTop));
+                    int bottomGap = Math.max(0, screenH - webBottom);
+                    int bottomOverlap = Math.max(0, navH - bottomGap);
+                    o.put("top", Math.round(topOverlap / density));
+                    o.put("bottom", Math.round(bottomOverlap / density));
+                    o.put("statusBar", Math.round(statusH / density));
+                    o.put("navBar", Math.round(navH / density));
+                    o.put("webTop", Math.round(webTop / density));
+                    o.put("screenH", Math.round(screenH / density));
+                    o.put("density", density);
+                } catch (Throwable t) { /* ignore */ }
+                finally { latch.countDown(); }
+            });
+            latch.await(800, TimeUnit.MILLISECONDS);
+        } catch (Throwable t) { /* ignore */ }
+        return o;
     }
 
     /* ------------------------------ 同步能力（音源脚本的摘要 / 加解密 / 压缩） ------------------------------ */
@@ -298,7 +370,20 @@ public class EchoBridge {
                 o.put("on", false);
                 return o;
             }
-            case "tray:state": return ok();
+            case "tray:state": {
+                boolean playing = data.optBoolean("playing", false);
+                String title = data.optString("title", "");
+                String artist = data.optString("artist", "");
+                PlaybackService.update(act, playing, title, artist);
+                return ok();
+            }
+            case "ui:insets": return uiInsets();
+            case "ui:theme": {
+                if (act instanceof MainActivity) {
+                    ((MainActivity) act).applyStatusBarStyle(data.optBoolean("dark", false));
+                }
+                return ok();
+            }
             case "lyricwin:toggle": return fail("安卓端暂不支持桌面悬浮歌词");
             case "lyricwin:update": return true;
             case "lyric:search": return lyricSearch(data);

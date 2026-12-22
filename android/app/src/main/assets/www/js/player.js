@@ -32,6 +32,7 @@
   let heartBatch = [];          // 心动模式待播推荐（喜欢的歌 + 相似推荐）
   let heartPending = null;      // 心动模式后台预取任务
   let heartPlayed = new Set();  // 心动模式本轮已播放（避免喜欢列表反复重复）
+  let heartStartToken = 0;      // 开启心动模式后自动起播的竞态令牌
   let failStreak = 0, failTimer = null, prewarmedKey = '', lastTickAt = 0;
   let failTriedKey = '', failTried = new Set(); // 当前曲目已失败（已排除）的音源 id
   let activeSourceId = '', activeSourceName = ''; // 当前播放链接对应的音源
@@ -386,6 +387,11 @@
       nextNormal(auto);
       return;
     }
+    queueHeartTrack(track);
+  }
+
+  // 把心动推荐插入当前曲目之后并立即播放
+  function queueHeartTrack(track) {
     heartPlayed.add(track.key); heartPlayed.add(heartNameKey(track));
     const q = S.queue;
     const exist = q.findIndex(t => t && t.key === track.key);
@@ -403,6 +409,39 @@
     load(track, true);
   }
 
+  // 开启心动模式后自动播放心动歌曲：有当前曲目时以它为种子；没有时从喜欢/最近/队列里选种子
+  async function autoStartHeart() {
+    if (!isHeartMode()) return;
+    const my = ++heartStartToken;
+    if (!current) {
+      const pool = [];
+      if (Array.isArray(S.wyLiked)) pool.push(...S.wyLiked);
+      if (Array.isArray(S.liked)) pool.push(...S.liked);
+      if (Array.isArray(S.recent)) pool.push(...S.recent);
+      if (Array.isArray(S.queue)) pool.push(...S.queue);
+      const seed = pool.find(t => t && t.key && t.name) || null;
+      if (!seed) { U.toast('先播放或喜欢几首歌，心动模式才能为你推荐', 'info', 2200); return; }
+      const qi = S.queue.findIndex(t => t && t.key === seed.key);
+      if (qi >= 0) S.currentIndex = qi;
+      else { S.queue.unshift(seed); S.currentIndex = 0; St.save(); emit('queue'); }
+      current = seed;
+      S.currentKey = seed.key;
+      emit('track', { track: seed, restored: true });
+      emit('state');
+    }
+    const seedTrack = current;
+    let batch = [];
+    try { batch = await buildHeartBatch(seedTrack); } catch (e) { batch = []; }
+    if (my !== heartStartToken || !isHeartMode() || current !== seedTrack) return;
+    heartBatch = batch.slice(1);
+    const first = batch[0];
+    if (!first) {
+      U.toast('心动模式暂未找到更多推荐，已按原播放模式继续', 'info', 2000);
+      return;
+    }
+    queueHeartTrack(first);
+  }
+
   function next(auto) {
     if (isHeartMode() && S.settings.mode !== 'one') { heartNext(auto); return; }
     nextNormal(auto);
@@ -414,11 +453,12 @@
     S.settings.heartMode = on;
     heartBatch = [];
     heartPlayed.clear();
+    heartStartToken++;
     St.save();
     if (on) {
       const remoteOn = !!(window.EchoNetEase && window.EchoNetEase.isLoggedIn && window.EchoNetEase.isLoggedIn());
       U.toast(remoteOn ? '心动模式已开启：已接入网易云心动推荐' : '心动模式已开启：喜欢的歌会与相似推荐交替播放', 'success', 2200);
-      prewarmHeart();
+      autoStartHeart();
     } else {
       U.toast('已关闭心动模式', 'info', 1400);
     }
@@ -428,10 +468,10 @@
   }
   function toggleHeartMode() { return setHeartMode(); }
 
-  function prev() {
+  function prev(force) {
     const q = S.queue;
     if (!q.length) return;
-    if (current && hasLoaded && getPosition() > 3000) { seek(0); return; }
+    if (!force && current && hasLoaded && getPosition() > 3000) { seek(0); return; }
     const mode = S.settings.mode;
     let idx;
     if (mode === 'shuffle') {

@@ -22,7 +22,11 @@ html.mobile{
   --titlebar-fg:#1a1a1c;
   --titlebar-fg-dim:#9a9ba3;
   --titlebar-hover:#e9eaee;
-  --titlebar-h:calc(50px + env(safe-area-inset-top, 0px));
+  --m-safe-top:0px;
+  --m-safe-bottom:0px;
+  --safe-top:max(env(safe-area-inset-top, 0px), var(--m-safe-top));
+  --safe-bottom:max(env(safe-area-inset-bottom, 0px), var(--m-safe-bottom));
+  --titlebar-h:calc(50px + var(--safe-top));
   --player-h:62px;
   --radius:14px;
   --shadow-sm:0 2px 8px rgba(20,20,40,.05);
@@ -85,7 +89,7 @@ html.mobile #app{
 /* ---------- 顶部标题栏 ---------- */
 html.mobile #titlebar{
   height:var(--titlebar-h);
-  padding:env(safe-area-inset-top, 0px) 12px 0 12px;
+  padding:var(--safe-top) 12px 0 12px;
   gap:8px;
   background:var(--bg);
   color:var(--text);
@@ -138,7 +142,7 @@ html.mobile #view{
   background:var(--bg);
   -webkit-overflow-scrolling:touch;
   overscroll-behavior:contain;
-  padding:0 0 calc(138px + env(safe-area-inset-bottom, 0px));
+  padding:0 0 calc(138px + var(--safe-bottom));
   scroll-behavior:auto;
 }
 html.mobile .view-inner{
@@ -151,8 +155,8 @@ html.mobile .view-inner{
 /* ---------- 底部 Tab 栏 ---------- */
 html.mobile #m-tabbar{
   position:fixed;left:0;right:0;bottom:0;z-index:38;
-  height:calc(56px + env(safe-area-inset-bottom, 0px));
-  padding-bottom:env(safe-area-inset-bottom, 0px);
+  height:calc(56px + var(--safe-bottom));
+  padding-bottom:var(--safe-bottom);
   display:flex;align-items:stretch;
   background:var(--m-tab-bg);
   -webkit-backdrop-filter:blur(20px) saturate(1.4);
@@ -173,7 +177,7 @@ html.mobile .m-tab span{line-height:1.2}
 html.mobile #playerbar{
   position:fixed;
   left:8px;right:8px;
-  bottom:calc(56px + env(safe-area-inset-bottom, 0px) + 6px);
+  bottom:calc(56px + var(--safe-bottom) + 6px);
   height:var(--player-h);
   z-index:35;
   padding:0 6px 0 8px;
@@ -183,7 +187,11 @@ html.mobile #playerbar{
   background:var(--m-card);
   box-shadow:0 8px 26px rgba(15,15,30,.16), 0 0 0 1px var(--border-2);
   overflow:hidden;
+  touch-action:pan-y;
+  will-change:transform;
+  transition:transform .18s cubic-bezier(.22,.8,.3,1);
 }
+html.mobile #playerbar.m-swiping{transition:none}
 html.mobile[data-theme="dark"] #playerbar{box-shadow:0 8px 26px rgba(0,0,0,.5), 0 0 0 1px var(--border)}
 html.mobile .pb-left{
   flex:1;min-width:0;max-width:none;width:auto;gap:10px;
@@ -242,8 +250,8 @@ html.mobile .lp-mask{
 }
 html.mobile .lp-top{
   position:absolute;left:0;right:0;top:0;z-index:4;
-  height:calc(50px + env(safe-area-inset-top, 0px));
-  padding:env(safe-area-inset-top, 0px) 14px 0 10px;
+  height:calc(50px + var(--safe-top));
+  padding:var(--safe-top) 14px 0 10px;
   align-items:center;
 }
 html.mobile .lp-desk-toggle{display:none !important}
@@ -253,7 +261,7 @@ html.mobile .lp-content{
   position:absolute;inset:0;z-index:2;
   flex:none;min-height:0;gap:0;
   display:flex;flex-direction:column;align-items:center;
-  padding:calc(env(safe-area-inset-top, 0px) + 52px) 18px calc(env(safe-area-inset-bottom, 0px) + 136px);
+  padding:calc(var(--safe-top) + 52px) 18px calc(var(--safe-bottom) + 136px);
 }
 html.mobile .lp-left{
   width:100%;max-width:none;flex:none;
@@ -279,7 +287,7 @@ html.mobile .lp-artist{
 /* 移动端专属进度条 */
 html.mobile .lp-mprog{
   position:absolute;left:22px;right:22px;
-  bottom:calc(env(safe-area-inset-bottom, 0px) + 88px);
+  bottom:calc(var(--safe-bottom) + 88px);
   z-index:3;
 }
 html.mobile .lp-mprog .slider{height:30px;width:100%;touch-action:none}
@@ -298,7 +306,7 @@ html.mobile .lp-mtimes{
 /* 播放控制 */
 html.mobile .lp-controls{
   position:absolute;left:0;right:0;
-  bottom:calc(env(safe-area-inset-bottom, 0px) + 16px);
+  bottom:calc(var(--safe-bottom) + 16px);
   justify-content:center;align-items:center;gap:34px;z-index:3;
 }
 html.mobile .lp-ctrl{
@@ -346,14 +354,14 @@ html.mobile #queue-drawer{
 }
 html.mobile #queue-drawer.open{transform:none}
 html.mobile .qd-head{
-  height:calc(54px + env(safe-area-inset-top, 0px));
-  padding:env(safe-area-inset-top, 0px) 10px 0 18px;
+  height:calc(54px + var(--safe-top));
+  padding:var(--safe-top) 10px 0 18px;
   background:var(--bg-2);
 }
 html.mobile .qd-title{font-size:16px}
 html.mobile .qd-actions{gap:8px}
 html.mobile .qd-close{background:var(--bg-3);color:var(--text)}
-html.mobile .qd-list{padding:6px 10px calc(24px + env(safe-area-inset-bottom, 0px))}
+html.mobile .qd-list{padding:6px 10px calc(24px + var(--safe-bottom))}
 html.mobile .qd-item{padding:8px 6px 8px 8px;gap:10px;border-radius:12px}
 html.mobile .qd-num{width:16px;font-size:11.5px}
 html.mobile .qd-cover{width:44px;height:44px;border-radius:9px}
@@ -369,7 +377,7 @@ html.mobile .ctx-menu{
   position:fixed !important;
   left:0 !important;right:0 !important;top:auto !important;bottom:0 !important;
   min-width:0;width:100%;max-height:74vh;
-  padding:10px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding:10px 10px calc(12px + var(--safe-bottom));
   border-radius:20px 20px 0 0;
   border:none;border-top:1px solid var(--border);
   background:var(--panel);
@@ -407,7 +415,7 @@ html.mobile .modal-body{padding:10px 20px 8px;font-size:14px;line-height:1.75}
 html.mobile .modal-body .m-label{font-size:12.5px}
 html.mobile .modal-body .input{height:42px;font-size:15px}
 html.mobile .modal-foot{
-  padding:12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding:12px 20px calc(16px + var(--safe-bottom));
   gap:10px;flex-wrap:wrap;
 }
 html.mobile .modal-foot .btn{
@@ -422,7 +430,7 @@ html.mobile .dl-result{font-size:13px}
 
 /* ---------- Toast ---------- */
 html.mobile #toast-root{
-  left:0;right:0;bottom:calc(148px + env(safe-area-inset-bottom, 0px));
+  left:0;right:0;bottom:calc(148px + var(--safe-bottom));
   transform:none;width:100%;padding:0 16px;
 }
 html.mobile .toast{
@@ -591,10 +599,11 @@ html.mobile .reco-tab.active{
   box-shadow:0 4px 12px color-mix(in srgb, var(--accent) 26%, transparent);
 }
 html.mobile .reco-desc{
-  font-size:12px;line-height:1.65;padding:10px 12px;
-  border-radius:12px;margin-bottom:10px;
+  display:none !important;
 }
 html.mobile .reco-tools{gap:8px;margin-bottom:8px}
+html.mobile .reco-tools .reco-seeds{display:none !important}
+html.mobile #reco-tools:not(:has(.reco-chips)):not(:has(.reco-hotwords)){justify-content:flex-end}
 html.mobile .reco-seeds, html.mobile .reco-hotwords{font-size:11.5px;gap:6px;line-height:1.8}
 html.mobile .reco-chips{gap:6px}
 html.mobile .reco-chip{height:30px;padding:0 12px;font-size:12px;border-radius:10px}
