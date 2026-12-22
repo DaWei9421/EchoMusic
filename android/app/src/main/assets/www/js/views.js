@@ -44,13 +44,21 @@
     return V.sourcesCache;
   };
 
+  const BUILTIN_SEARCH_PLATFORMS = ['kw', 'kg', 'tx', 'mg'];
   V.getPlatforms = async function () {
-    const ids = ['wy', 'demo'];
     const list = await V.getSources();
+    const extra = [];
     list.forEach(r => {
       if (!r.enabled || !r.platforms) return;
-      Object.keys(r.platforms).forEach(k => { if (!ids.includes(k)) ids.push(k); });
+      Object.keys(r.platforms).forEach(k => {
+        if (k === 'wy' || k === 'demo' || BUILTIN_SEARCH_PLATFORMS.includes(k) || extra.includes(k)) return;
+        const p = r.platforms[k];
+        // 只有声明了 search 动作的扩展平台才显示搜索标签，避免出现点进去必然失败的平台
+        if (p && Array.isArray(p.actions) && p.actions.includes('search')) extra.push(k);
+      });
     });
+    const hasPlatform = k => list.some(r => r.enabled && r.platforms && r.platforms[k]);
+    const ids = ['wy', 'demo'].concat(BUILTIN_SEARCH_PLATFORMS.filter(hasPlatform)).concat(extra);
     return ids.map(id => ({ id, name: U.srcName(id) }));
   };
 

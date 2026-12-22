@@ -768,9 +768,10 @@
       const rec = (V.sourcesCache || []).find(r => r.id === res.sourceId);
       srcLabel = '音源：' + (rec ? rec.name : (res.sourceId || '自定义源'));
     } else if (res.mode === 'online' || res.mode === 'search') {
-      const rec = (V.sourcesCache || []).find(r => r.enabled && r.platforms && r.platforms[platform]);
-      srcLabel = '来源：内置在线检索（' + (U.srcName(platform) || platform) + '接口）' + (platform !== 'wy' && rec ? ' · 播放解析：' + rec.name : '');
-      if (res.fallback) srcLabel += ' · 网易云检索受限，已回退' + (U.srcName(res.fallback) || res.fallback);
+      const disp = res.fallback || platform;
+      const rec = (V.sourcesCache || []).find(r => r.enabled && r.platforms && r.platforms[disp]);
+      srcLabel = '来源：内置在线检索（' + (U.srcName(disp) || disp) + '接口）' + (disp !== 'wy' && rec ? ' · 播放解析：' + rec.name : '');
+      if (res.fallback) srcLabel += ' · ' + (U.srcName(platform) || platform) + '无结果，已回退' + (U.srcName(res.fallback) || res.fallback);
     }
     metaEl.innerHTML = icon('search') + '关键词「' + esc(q) + '」· 共 ' + list.length + ' 首 · ' + esc(srcLabel);
     if (!list.length) {

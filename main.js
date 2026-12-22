@@ -210,8 +210,19 @@ async function doSearch({ platform, keyword, limit }) {
   }
   const builtinSearch = { wy: online.neteaseSearch, kw: online.kuwoSearch, tx: online.qqSearch, kg: online.kugouSearch, mg: online.miguSearch };
   if (builtinSearch[platform]) {
-    const list = await builtinSearch[platform](keyword, limit || 30, 1);
-    return { list, mode: 'online' };
+    let firstErr = null, list = [];
+    try { list = await builtinSearch[platform](keyword, limit || 30, 1); } catch (e) { firstErr = e; }
+    if (list.length) return { list, mode: 'online' };
+    // 当前平台无结果或接口受限时，自动回退其他内置平台，避免搜常见歌名直接空结果
+    for (const p of ['kw', 'tx', 'kg', 'mg', 'wy']) {
+      if (p === platform) continue;
+      try {
+        const alt = await builtinSearch[p](keyword, limit || 30, 1);
+        if (alt.length) return { list: alt, mode: 'online', fallback: p };
+      } catch (e) { /* 尝试下一个平台 */ }
+    }
+    if (firstErr) throw firstErr;
+    return { list: [], mode: 'online' };
   }
   if (hadOk) return { list: [], mode: 'source', sourceId: lastId, sourceName: lastName };
   if (candidates.length) throw new Error('所有可用音源搜索均失败：' + ((lastErr && lastErr.message) || '未知错误'));

@@ -42,7 +42,7 @@
     return String(s || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || '未命名';
   }
 
-  const SRC_NAMES = { wy: '网易云', kw: '酷我', kg: '酷狗', tx: 'QQ音乐', mg: '咪咕', demo: '示例', local: '本地' };
+  const SRC_NAMES = { wy: '网易云', kw: '酷我', kg: '酷狗', tx: 'QQ音乐', mg: '咪咕', demo: '示例', local: '本地', qs: '汽水音乐', sd: '汽水音乐', joox: 'JOOX', bili: '哔哩哔哩', ytb: 'YouTube', xm: '喜马拉雅' };
   const PLATFORMS = [
     { id: 'wy', name: '网易云', hint: '内置公开检索接口' },
     { id: 'demo', name: '示例', hint: '离线示例音源' },
