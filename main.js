@@ -192,39 +192,56 @@ function normalizeSearchItem(item, platform) {
   };
 }
 
-async function doSearch({ platform, keyword, limit }) {
+async function doSearch({ platform, keyword, limit, page, excludeKeys, preferSourceId }) {
   keyword = String(keyword || '').trim();
   if (!keyword && platform !== 'demo') return { list: [], mode: 'empty' };
-  // 按启用顺序尝试所有支持搜索的音源：某个源报错或无结果时立刻换下一个
-  const candidates = enabledSourceCandidates(platform, 'search');
+  limit = Math.max(1, Math.min(50, Number(limit) || 30));
+  page = Math.max(1, Number(page) || 1);
+  const excludeSet = new Set(Array.isArray(excludeKeys) ? excludeKeys.slice(0, 2000).map(String) : []);
+  // 按启用顺序尝试所有支持搜索的音源：某个源报错或无新结果时立刻换下一个；翻页时优先沿用上一页的音源
+  let candidates = enabledSourceCandidates(platform, 'search');
+  if (preferSourceId) {
+    candidates = candidates.filter(s => s.id === preferSourceId).concat(candidates.filter(s => s.id !== preferSourceId));
+  }
   let lastErr = null, hadOk = false, lastId = '', lastName = '';
   for (const src of candidates) {
     lastId = src.id; lastName = src.name;
     try {
-      const res = await manager.invoke(src.id, { source: platform, action: 'search', info: { keyword, page: 1, limit: limit || 30 } }, SEARCH_SOURCE_TIMEOUT);
+      const res = await manager.invoke(src.id, { source: platform, action: 'search', info: { text: keyword, keyword, page, limit } }, SEARCH_SOURCE_TIMEOUT);
       const rawList = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : []);
-      const list = rawList.map(it => normalizeSearchItem(it, platform)).filter(Boolean);
+      const all = rawList.map(it => normalizeSearchItem(it, platform)).filter(Boolean);
+      const list = all.filter(t => !excludeSet.has(t.key));
+      const total = res && typeof res.total === 'number' ? res.total : 0;
+      const isEnd = !!(res && res.isEnd);
+      const hasMore = total > 0 ? page * limit < total : (!isEnd && rawList.length >= Math.min(limit, 20));
       hadOk = true;
-      if (list.length) return { list, mode: 'source', sourceId: src.id, sourceName: src.name };
+      if (list.length) return { list, mode: 'source', sourceId: src.id, sourceName: src.name, page, hasMore, total: total || undefined };
     } catch (e) { lastErr = e; }
   }
   const builtinSearch = { wy: online.neteaseSearch, kw: online.kuwoSearch, tx: online.qqSearch, kg: online.kugouSearch, mg: online.miguSearch };
   if (builtinSearch[platform]) {
+    const callBuiltin = (p, kw) => (p === 'wy' ? builtinSearch.wy(kw, limit, (page - 1) * limit) : builtinSearch[p](kw, limit, page));
     let firstErr = null, list = [];
-    try { list = await builtinSearch[platform](keyword, limit || 30, 1); } catch (e) { firstErr = e; }
-    if (list.length) return { list, mode: 'online' };
+    try { list = await callBuiltin(platform, keyword); } catch (e) { firstErr = e; }
+    const fresh = list.filter(t => t && t.key && !excludeSet.has(t.key));
+    if (fresh.length) return { list: fresh, mode: 'online', page, hasMore: true };
+    if (page > 1) {
+      if (firstErr) throw firstErr;
+      return { list: [], mode: 'online', page, hasMore: false };
+    }
     // 当前平台无结果或接口受限时，自动回退其他内置平台，避免搜常见歌名直接空结果
     for (const p of ['kw', 'tx', 'kg', 'mg', 'wy']) {
       if (p === platform) continue;
       try {
-        const alt = await builtinSearch[p](keyword, limit || 30, 1);
-        if (alt.length) return { list: alt, mode: 'online', fallback: p };
+        const alt = await callBuiltin(p, keyword);
+        const altFresh = alt.filter(t => t && t.key && !excludeSet.has(t.key));
+        if (altFresh.length) return { list: altFresh, mode: 'online', fallback: p, page, hasMore: true };
       } catch (e) { /* 尝试下一个平台 */ }
     }
     if (firstErr) throw firstErr;
-    return { list: [], mode: 'online' };
+    return { list: [], mode: 'online', page, hasMore: false };
   }
-  if (hadOk) return { list: [], mode: 'source', sourceId: lastId, sourceName: lastName };
+  if (hadOk) return { list: [], mode: 'source', sourceId: lastId, sourceName: lastName, page, hasMore: false };
   if (candidates.length) throw new Error('所有可用音源搜索均失败：' + ((lastErr && lastErr.message) || '未知错误'));
   const platName = { kw: '酷我', kg: '酷狗', tx: 'QQ音乐', mg: '咪咕', demo: '示例' }[platform] || platform;
   const enabled = getRecords().filter(r => r.enabled).map(r => r.name);
@@ -330,12 +347,13 @@ function dedupeTracks(list) {
 }
 
 async function fetchRealtime(limit) {
-  limit = Math.max(6, Math.min(40, Number(limit) || 24));
+  limit = Math.max(6, Math.min(200, Number(limit) || 24));
+  const per = Math.max(16, Math.min(40, Math.ceil(limit / 4) + 10));
   const [tx, kw, kg, wy, hot] = await Promise.all([
-    online.qqTopList(4, 16).catch(() => []),
-    online.kuwoBang(93, 16).catch(() => []),
-    online.kugouRank(6666, 16).catch(() => []),
-    online.neteaseTopList(3778678, 16).catch(() => []),
+    online.qqTopList(4, per).catch(() => []),
+    online.kuwoBang(93, per).catch(() => []),
+    online.kugouRank(6666, per).catch(() => []),
+    online.neteaseTopList(3778678, per).catch(() => []),
     online.qqHotKey().catch(() => []),
   ]);
   if (!tx.length && !kw.length && !kg.length && !wy.length) throw new Error('实时榜单暂时不可用，请检查网络后重试');

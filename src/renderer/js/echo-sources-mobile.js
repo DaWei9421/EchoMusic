@@ -672,25 +672,52 @@
     var platform = String(data.platform || '');
     var keyword = String(data.keyword || '').trim();
     var limit = Math.max(1, Math.min(50, Number(data.limit) || 30));
+    var page = Math.max(1, Number(data.page) || 1);
     if (platform === 'demo' || platform === 'local' || !keyword) return window.__echoNativeInvoke('sources:search', data);
-    // 按启用顺序尝试所有支持搜索的音源，报错或无结果立刻试下一个
+    var exclude = Array.isArray(data.excludeKeys) ? data.excludeKeys : [];
+    var excludeSet = {};
+    for (var ei = 0; ei < exclude.length && ei < 2000; ei++) excludeSet[String(exclude[ei])] = true;
+    // 按启用顺序尝试所有支持搜索的音源，报错或无新结果立刻试下一个；翻页时优先沿用上一页的音源
     var candidates = enabledSourceCandidates(platform, 'search');
+    var preferId = String(data.preferSourceId || '');
+    if (preferId) {
+      candidates = candidates.filter(function (r) { return r.id === preferId; })
+        .concat(candidates.filter(function (r) { return r.id !== preferId; }));
+    }
     var srcErr = '';
+    var lastSrc = null;
     for (var ci = 0; ci < candidates.length; ci++) {
       var rec = candidates[ci];
       try {
-        var res = await invokeSource(rec, { source: platform, action: 'search', info: { text: keyword, keyword: keyword, page: Math.max(1, Number(data.page) || 1), limit: limit } }, 8000);
+        var res = await invokeSource(rec, { source: platform, action: 'search', info: { text: keyword, keyword: keyword, page: page, limit: limit } }, 8000);
         var rawList = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : []);
-        var list = rawList.map(function (it) { return normalizeSearchItem(it, platform); }).filter(Boolean);
-        if (list.length) return { ok: true, list: list, mode: 'source', sourceId: rec.id, sourceName: rec.name };
+        var all = rawList.map(function (it) { return normalizeSearchItem(it, platform); }).filter(Boolean);
+        var list = all.filter(function (t) { return !excludeSet[t.key]; });
+        var total = res && typeof res.total === 'number' ? res.total : 0;
+        var isEnd = !!(res && res.isEnd);
+        var hasMore = total > 0 ? page * limit < total : (!isEnd && rawList.length >= Math.min(limit, 20));
+        lastSrc = { sourceId: rec.id, sourceName: rec.name, total: total };
+        if (list.length) {
+          return {
+            ok: true, list: list, mode: 'source', sourceId: rec.id, sourceName: rec.name,
+            page: page, hasMore: hasMore, total: total || undefined,
+          };
+        }
       } catch (e) {
         srcErr = (e && e.message) || String(e);
       }
     }
     try {
-      var fb = await window.__echoNativeInvoke('sources:search', data);
-      if (fb && fb.ok && Array.isArray(fb.list) && fb.list.length) return fb;
-      if (fb && fb.ok) return fb;
+      var nativeData = Object.assign({}, data, { page: page, limit: limit });
+      var fb = await window.__echoNativeInvoke('sources:search', nativeData);
+      if (fb && fb.ok && Array.isArray(fb.list)) {
+        var fbList = fb.list.filter(function (t) { return t && t.key && !excludeSet[t.key]; });
+        if (fbList.length) return Object.assign({}, fb, { list: fbList, page: page, hasMore: true });
+        return Object.assign({}, fb, { list: [], page: page, hasMore: false });
+      }
+      if (lastSrc && !srcErr) {
+        return { ok: true, list: [], mode: 'source', sourceId: lastSrc.sourceId, sourceName: lastSrc.sourceName, page: page, hasMore: false };
+      }
       return { ok: false, list: [], error: srcErr ? ('音源搜索失败：' + srcErr) : ((fb && fb.error) || '搜索失败') };
     } catch (e) {
       return { ok: false, list: [], error: '音源搜索失败：' + (srcErr || (e && e.message) || '未知错误') };

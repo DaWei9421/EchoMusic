@@ -146,11 +146,11 @@
     { id: 'taste', label: '猜你喜欢', icon: 'heart',
       desc: '根据听歌爱好推荐：综合「我喜欢的音乐」「最近播放」中的歌手与风格（民谣 / 摇滚 / 说唱 / 电子 / 粤语经典等 12 类），并结合实际播放次数按时间衰减加权；被标记「不感兴趣」的歌曲及其歌手的推荐会被剔除，每首歌都会标注推荐理由。' },
     { id: 'random', label: '随机推荐', icon: 'shuffle',
-      desc: '随机推荐：从你的常听歌手和热门风格词（华语流行、经典老歌、民谣、摇滚、说唱、电子、R&B、粤语经典、日系、欧美流行、轻音乐、古风）中随机抽取 3 个种子，随机分配平台检索后打乱顺序合并去重；每次点「换一批」都会重新抽取。' },
+      desc: '随机推荐：从你的常听歌手和热门风格词（华语流行、经典老歌、民谣、摇滚、说唱、电子、R&B、粤语经典、日系、欧美流行、轻音乐、古风）中随机抽取 3 个种子，随机分配平台检索后打乱顺序合并去重，最多返回 100 首；每次点「换一批」都会重新抽取。' },
     { id: 'live', label: '全网实时', icon: 'globe',
-      desc: '根据全网实时音乐推荐：聚合 QQ音乐、酷我、酷狗、网易云音乐飙升榜的实时上榜歌曲，按平台交错混排并去重；同时展示 QQ音乐实时热搜词，点击热搜词可直接跳转搜索。' },
+      desc: '根据全网实时音乐推荐：聚合 QQ音乐、酷我、酷狗、网易云音乐飙升榜的实时上榜歌曲，按平台交错混排并去重，最多返回 120 首；同时展示 QQ音乐实时热搜词，点击热搜词可直接跳转搜索。' },
     { id: 'chart', label: '榜单推荐', icon: 'list',
-      desc: '根据榜单推荐：切换平台与榜单查看排行，覆盖 QQ音乐（热歌榜 / 飙升榜 / 新歌榜）、酷我（热歌榜 / 飙升榜）、酷狗（TOP500 / 飙升榜）、网易云音乐（热歌榜 / 新歌榜 / 飙升榜 / 原创榜）。每张榜单取前 30 首，可直接播放全部或随机播放。' },
+      desc: '根据榜单推荐：切换平台与榜单查看排行，覆盖 QQ音乐（热歌榜 / 飙升榜 / 新歌榜）、酷我（热歌榜 / 飙升榜）、酷狗（TOP500 / 飙升榜）、网易云音乐（热歌榜 / 新歌榜 / 飙升榜 / 原创榜）。每张榜单取前 50 首，可直接播放全部或随机播放。' },
   ];
   const RECO_CHARTS = [
     { key: 'tx_hot', source: 'tx', id: 26, name: 'QQ音乐热歌榜' },
@@ -168,6 +168,7 @@
   const RECO_PLATFORMS = ['tx', 'kw', 'kg', 'wy', 'mg'];
   const RECO_STYLES = ['华语流行', '经典老歌', '民谣', '摇滚', '说唱', '电子', 'R&B', '粤语经典', '日系', '欧美流行', '轻音乐', '古风'];
   const RECO_STORE_KEY = 'music.reco.v1';
+  const RECO_CACHE_VER = 2;
   const RECO_TTL = { taste: 2 * 3600 * 1000, random: 24 * 3600 * 1000, live: 10 * 60 * 1000, chart: 30 * 60 * 1000 };
   const reco = { tab: 'taste', chartKey: 'tx_hot', cache: {} };
   V.reco = reco;
@@ -180,7 +181,7 @@
       if (!d || typeof d !== 'object') return;
       if (d.tab && RECO_TABS.some(t => t.id === d.tab)) reco.tab = d.tab;
       if (d.chartKey && RECO_CHARTS.some(c => c.key === d.chartKey)) reco.chartKey = d.chartKey;
-      if (d.cache && typeof d.cache === 'object') {
+      if (d.cache && typeof d.cache === 'object' && d.ver === RECO_CACHE_VER) {
         Object.keys(d.cache).forEach(k => {
           const v = d.cache[k];
           if (!v || !Array.isArray(v.list)) return;
@@ -195,15 +196,17 @@
       const cache = {};
       Object.keys(reco.cache).forEach(k => {
         const v = reco.cache[k];
-        if (v && Array.isArray(v.list) && v.list.length) cache[k] = Object.assign({}, v, { list: v.list.slice(0, 40) });
+        if (v && Array.isArray(v.list) && v.list.length) cache[k] = Object.assign({}, v, { list: v.list.slice(0, 100) });
       });
-      localStorage.setItem(RECO_STORE_KEY, JSON.stringify({ tab: reco.tab, chartKey: reco.chartKey, cache }));
+      localStorage.setItem(RECO_STORE_KEY, JSON.stringify({ ver: RECO_CACHE_VER, tab: reco.tab, chartKey: reco.chartKey, cache }));
     } catch (e) { /* ignore */ }
   }
   recoHydrate();
 
   function recoNameKey(t) {
-    return (String((t && t.name) || '') + '|' + String((t && t.artist) || '').split(' / ')[0]).toLowerCase().replace(/\s+/g, '');
+    const name = String((t && t.name) || '').toLowerCase().replace(/[\s\-_·'’"“”()（）\[\]【】]/g, '');
+    const artist = String((t && t.artist) || '').split(/[\/、,，&]/)[0].toLowerCase().replace(/[\s\-_·'’"“”]/g, '');
+    return name + '|' + artist;
   }
   function recoShuffle(arr) {
     const a = arr.slice();
@@ -287,7 +290,7 @@
 
   async function recoSearch(platform, keyword, limit) {
     try {
-      const res = await window.echoAPI.invoke('sources:search', { platform, keyword, limit: limit || 16 });
+      const res = await window.echoAPI.invoke('sources:search', { platform, keyword, limit: limit || 50 });
       return res && res.ok && Array.isArray(res.list) ? res.list : [];
     } catch (e) { return []; }
   }
@@ -306,12 +309,12 @@
       const isStyle = s.kind === 'style';
       const kw = isStyle ? (RECO_STYLE_QUERY[s.style] || s.style) : s.artist;
       const reason = isStyle ? '偏爱 ' + s.style + ' 风格' : '因为喜欢 ' + s.artist;
-      return recoSearch(RECO_PLATFORMS[i % RECO_PLATFORMS.length], kw, 16)
+      return recoSearch(RECO_PLATFORMS[i % RECO_PLATFORMS.length], kw, 50)
         .then(list => list.map(t => Object.assign({}, t, { reason })));
     }));
     const list = [];
     const max = Math.max(0, ...groups.map(g => g.length));
-    for (let i = 0; i < max && list.length < 30; i++) {
+    for (let i = 0; i < max && list.length < 100; i++) {
       for (const g of groups) {
         const t = g[i];
         if (!t || !t.key || history.has(t.key) || disliked.has(t.key)) continue;
@@ -319,7 +322,7 @@
         if (seenK.has(t.key) || seenN.has(nk)) continue;
         seenK.add(t.key); seenN.add(nk);
         list.push(t);
-        if (list.length >= 30) break;
+        if (list.length >= 100) break;
       }
     }
     return { seeds, list };
@@ -335,7 +338,7 @@
       const cands = RECO_PLATFORMS.filter(pl => !picks.slice(0, i).some(x => x.platform === pl));
       if (cands.length) p.platform = cands[Math.floor(Math.random() * cands.length)];
     });
-    const groups = await Promise.all(picks.map(p => recoSearch(p.platform, p.kw, 20)));
+    const groups = await Promise.all(picks.map(p => recoSearch(p.platform, p.kw, 50)));
     const disliked = new Set(S.disliked || []);
     const seenK = new Set(), seenN = new Set(), all = [];
     groups.forEach((g, gi) => g.forEach(t => {
@@ -345,7 +348,7 @@
       seenK.add(t.key); seenN.add(nk);
       all.push(Object.assign({}, t, { reason: '随机种子：' + picks[gi].kw }));
     }));
-    return { seeds: picks, list: recoShuffle(all).slice(0, 30), at: Date.now() };
+    return { seeds: picks, list: recoShuffle(all).slice(0, 100), at: Date.now() };
   }
 
   function tasteEmptyHtml() {
@@ -564,7 +567,7 @@
             recoBody.innerHTML = '<div class="loading-box"><div class="spinner"></div><span>正在聚合全网实时榜单与热搜…</span></div>';
           }
           let res;
-          try { res = await window.echoAPI.invoke('recommend:realtime', { limit: 30 }); } catch (e) { res = { ok: false, error: (e && e.message) || String(e) }; }
+          try { res = await window.echoAPI.invoke('recommend:realtime', { limit: 120 }); } catch (e) { res = { ok: false, error: (e && e.message) || String(e) }; }
           if (stale()) return;
           if (!res || !res.ok) {
             if (!d || !d.list || !d.list.length) {
@@ -597,7 +600,7 @@
           paintRecoHead();
           if (!d) recoBody.innerHTML = '<div class="loading-box"><div class="spinner"></div><span>正在获取「' + esc(c.name) + '」…</span></div>';
           let res;
-          try { res = await window.echoAPI.invoke('recommend:chart', { source: c.source, id: c.id, limit: 30 }); } catch (e) { res = { ok: false, error: (e && e.message) || String(e) }; }
+          try { res = await window.echoAPI.invoke('recommend:chart', { source: c.source, id: c.id, limit: 50 }); } catch (e) { res = { ok: false, error: (e && e.message) || String(e) }; }
           if (stale()) return;
           if (!res || !res.ok) {
             if (d && d.list && d.list.length) {
@@ -736,19 +739,35 @@
       '<div id="search-body"><div class="loading-box"><div class="spinner"></div><span>正在搜索…</span></div></div></div>';
     wireSearchShell(el, platform);
 
-    let res;
-    try {
-      res = await window.echoAPI.invoke('sources:search', { platform, keyword: q, limit: 30 });
-    } catch (e) {
-      res = { ok: false, error: (e && e.message) || String(e), list: [] };
-    }
-    if (my !== V.token) return;
     const metaEl = el.querySelector('#search-meta');
     const bodyEl = el.querySelector('#search-body');
     if (!metaEl || !bodyEl) return;
 
-    if (!res || !res.ok) {
-      const err = (res && res.error) || '搜索失败，请稍后重试';
+    const PAGE_SIZE = 50;
+    const state = { list: [], page: 0, seen: new Set(), seenNames: new Set(), hasMore: true, loading: false, sourceId: '', srcLabel: '—', reqPlatform: platform };
+
+    function searchNameKey(t) {
+      const name = String((t && t.name) || '').toLowerCase().replace(/[\s\-_·'’"“”()（）\[\]【】]/g, '');
+      const artist = String((t && t.artist) || '').split(/[\/、,，&]/)[0].toLowerCase().replace(/[\s\-_·'’"“”]/g, '');
+      return name + '|' + artist;
+    }
+
+    function searchSrcLabel(res) {
+      if (res.mode === 'source') {
+        const rec = (V.sourcesCache || []).find(r => r.id === res.sourceId);
+        return '音源：' + (rec ? rec.name : (res.sourceId || '自定义源'));
+      }
+      if (res.mode === 'online' || res.mode === 'search') {
+        const disp = res.fallback || platform;
+        const rec = (V.sourcesCache || []).find(r => r.enabled && r.platforms && r.platforms[disp]);
+        let label = '来源：内置在线检索（' + (U.srcName(disp) || disp) + '接口）' + (disp !== 'wy' && rec ? ' · 播放解析：' + rec.name : '');
+        if (res.fallback) label += ' · ' + (U.srcName(platform) || platform) + '无结果，已回退' + (U.srcName(res.fallback) || res.fallback);
+        return label;
+      }
+      return '—';
+    }
+
+    function renderSearchError(err) {
       metaEl.innerHTML = icon('warn') + '搜索未成功';
       bodyEl.innerHTML = '<div class="search-error">' + icon('warn') + '<div><strong>无法完成搜索</strong>' + esc(err) +
         '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
@@ -759,28 +778,79 @@
       if (b1) b1.addEventListener('click', () => E.app.navigate({ name: 'sources' }));
       const b2 = bodyEl.querySelector('#se-switch-demo');
       if (b2) b2.addEventListener('click', () => E.app.navigate({ name: 'search', params: { q, platform: 'demo' } }));
-      return;
     }
 
-    const list = res.list || [];
-    let srcLabel = '—';
-    if (res.mode === 'source') {
-      const rec = (V.sourcesCache || []).find(r => r.id === res.sourceId);
-      srcLabel = '音源：' + (rec ? rec.name : (res.sourceId || '自定义源'));
-    } else if (res.mode === 'online' || res.mode === 'search') {
-      const disp = res.fallback || platform;
-      const rec = (V.sourcesCache || []).find(r => r.enabled && r.platforms && r.platforms[disp]);
-      srcLabel = '来源：内置在线检索（' + (U.srcName(disp) || disp) + '接口）' + (disp !== 'wy' && rec ? ' · 播放解析：' + rec.name : '');
-      if (res.fallback) srcLabel += ' · ' + (U.srcName(platform) || platform) + '无结果，已回退' + (U.srcName(res.fallback) || res.fallback);
+    function renderSearch() {
+      const list = state.list;
+      metaEl.innerHTML = icon('search') + '关键词「' + esc(q) + '」· ' +
+        (state.hasMore ? '已加载 ' + list.length + ' 首' : '共 ' + list.length + ' 首') + ' · ' + esc(state.srcLabel);
+      if (!list.length) {
+        bodyEl.innerHTML = V.emptyHtml('search', '没有找到「' + q + '」相关的歌曲', '换个关键词试试，或切换其他平台 / 音源');
+        return;
+      }
+      bodyEl.innerHTML = '<div class="list-actions" style="margin-bottom:12px">' + V.listActionsHtml(list, {}) + '</div>' +
+        V.trackTableHtml(list, {}) +
+        '<div class="search-more" style="display:flex;justify-content:center;align-items:center;padding:18px 0 8px">' +
+          (state.hasMore
+            ? '<button class="btn ghost" id="se-more-btn" type="button"' + (state.loading ? ' disabled' : '') + '>' +
+              icon(state.loading ? 'refresh' : 'down') + (state.loading ? '正在加载更多…' : '加载更多') + '</button>'
+            : '<span style="color:var(--text-3);font-size:13px">已经到底了，共 ' + list.length + ' 首</span>') +
+        '</div>';
+      V.wireListActions(bodyEl, list, {});
+      V.wireTrackTable(bodyEl.querySelector('.track-table'), list, {});
+      const moreBtn = bodyEl.querySelector('#se-more-btn');
+      if (moreBtn) moreBtn.addEventListener('click', () => loadSearchPage(false));
     }
-    metaEl.innerHTML = icon('search') + '关键词「' + esc(q) + '」· 共 ' + list.length + ' 首 · ' + esc(srcLabel);
-    if (!list.length) {
-      bodyEl.innerHTML = V.emptyHtml('search', '没有找到「' + q + '」相关的歌曲', '换个关键词试试，或切换其他平台 / 音源');
-      return;
+
+    async function loadSearchPage(first) {
+      if (state.loading) return;
+      state.loading = true;
+      if (!first) renderSearch();
+      let rounds = 0;
+      while (rounds < 3) {
+        const page = state.page + 1;
+        const payload = { platform: state.reqPlatform, keyword: q, limit: PAGE_SIZE, page };
+        if (state.sourceId) payload.preferSourceId = state.sourceId;
+        if (state.seen.size) payload.excludeKeys = Array.from(state.seen).slice(0, 1500);
+        let res;
+        try {
+          res = await window.echoAPI.invoke('sources:search', payload);
+        } catch (e) {
+          res = { ok: false, error: (e && e.message) || String(e), list: [] };
+        }
+        if (my !== V.token) { state.loading = false; return; }
+        if (!res || !res.ok) {
+          state.loading = false;
+          if (first) { renderSearchError((res && res.error) || '搜索失败，请稍后重试'); return; }
+          U.toast((res && res.error) || '加载更多失败，请稍后重试', 'error');
+          renderSearch();
+          return;
+        }
+        const raw = res.list || [];
+        let added = 0;
+        raw.forEach(t => {
+          if (!t || !t.key || state.seen.has(t.key)) return;
+          const nk = searchNameKey(t);
+          if (nk && state.seenNames.has(nk)) return;
+          state.seen.add(t.key);
+          if (nk) state.seenNames.add(nk);
+          state.list.push(t);
+          added++;
+        });
+        state.page = page;
+        if (res.sourceId) state.sourceId = res.sourceId;
+        if (res.fallback) state.reqPlatform = res.fallback;
+        state.srcLabel = searchSrcLabel(res);
+        const moreFlag = res.hasMore === undefined ? raw.length >= PAGE_SIZE : !!res.hasMore;
+        state.hasMore = moreFlag && raw.length > 0;
+        if (added || !state.hasMore) break;
+        rounds++;
+      }
+      state.loading = false;
+      renderSearch();
     }
-    bodyEl.innerHTML = '<div class="list-actions" style="margin-bottom:12px">' + V.listActionsHtml(list, {}) + '</div>' + V.trackTableHtml(list, {});
-    V.wireListActions(bodyEl, list, {});
-    V.wireTrackTable(bodyEl.querySelector('.track-table'), list, {});
+
+    await loadSearchPage(true);
   };
 
   /* ============ 我喜欢的音乐 ============ */

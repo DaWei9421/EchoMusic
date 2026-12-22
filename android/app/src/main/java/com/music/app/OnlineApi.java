@@ -731,14 +731,15 @@ public class OnlineApi {
     /* ------------------------------ 聚合：实时热榜 ------------------------------ */
 
     public static JSONObject realtime(int limit) throws Exception {
-        limit = Math.max(6, Math.min(40, limit <= 0 ? 24 : limit));
+        limit = Math.max(6, Math.min(200, limit <= 0 ? 24 : limit));
+        final int per = Math.max(16, Math.min(40, (limit + 3) / 4 + 10));
         ExecutorService pool = Executors.newFixedThreadPool(5);
         try {
             List<Future<JSONArray>> fs = new ArrayList<>();
-            fs.add(pool.submit(() -> qqTopList(4, 16)));
-            fs.add(pool.submit(() -> kuwoBang(93, 16)));
-            fs.add(pool.submit(() -> kugouRank(6666, 16)));
-            fs.add(pool.submit(() -> neteaseTopList(3778678, 16)));
+            fs.add(pool.submit(() -> qqTopList(4, per)));
+            fs.add(pool.submit(() -> kuwoBang(93, per)));
+            fs.add(pool.submit(() -> kugouRank(6666, per)));
+            fs.add(pool.submit(() -> neteaseTopList(3778678, per)));
             fs.add(pool.submit(() -> qqHotKey()));
             JSONArray[] arrs = new JSONArray[4];
             for (int i = 0; i < 4; i++) {
