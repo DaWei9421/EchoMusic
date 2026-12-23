@@ -77,8 +77,16 @@ public class OnlineApi {
     }
 
     public static Resp request(String urlStr, String method, String referer, String cookie, String body, String contentType, int timeoutMs) throws IOException {
+        return requestWithAttempts(urlStr, method, referer, cookie, body, contentType, timeoutMs, 2);
+    }
+
+    public static Resp requestOnce(String urlStr, String method, String referer, String cookie, String body, String contentType, int timeoutMs) throws IOException {
+        return requestWithAttempts(urlStr, method, referer, cookie, body, contentType, timeoutMs, 1);
+    }
+
+    private static Resp requestWithAttempts(String urlStr, String method, String referer, String cookie, String body, String contentType, int timeoutMs, int attempts) throws IOException {
         IOException last = null;
-        for (int attempt = 0; attempt < 2; attempt++) {
+        for (int attempt = 0; attempt < attempts; attempt++) {
             HttpURLConnection conn = null;
             try {
                 URL u = new URL(urlStr);
@@ -480,9 +488,31 @@ public class OnlineApi {
         return track("tx", mid, name, artist, album, dur, cover, info);
     }
 
+    /** QQ 音乐接口在不同地区/运营商线路差异较大：单次短超时依次尝试多个域名与备用路径 */
+    private static String qqGetAny(String[] urls, String referer) throws Exception {
+        Exception last = null;
+        for (String url : urls) {
+            try {
+                Resp r = requestOnce(url, "GET", referer, null, null, null, 4500);
+                if (r.code >= 400) throw new IOException("HTTP " + r.code);
+                if (r.body != null && !r.body.trim().isEmpty()) return r.body;
+                throw new IOException("接口返回为空");
+            } catch (Exception e) {
+                last = e;
+            }
+        }
+        if (last != null) throw last;
+        throw new IOException("QQ音乐请求失败");
+    }
+
     public static JSONArray qqSearch(String kw, int limit, int page) throws Exception {
-        String url = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w=" + enc(kw) + "&p=" + page + "&n=" + limit + "&format=json&cr=1&new_json=1";
-        JSONObject j = wrapObj(get(url, "https://y.qq.com/"));
+        String qs = "w=" + enc(kw) + "&p=" + page + "&n=" + limit + "&format=json&cr=1&new_json=1";
+        String[] urls = new String[] {
+                "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?" + qs,
+                "https://c6.y.qq.com/soso/fcgi-bin/client_search_cp?" + qs,
+                "https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp?" + qs
+        };
+        JSONObject j = wrapObj(qqGetAny(urls, "https://y.qq.com/"));
         JSONArray list = null;
         JSONObject data = j.optJSONObject("data");
         if (data != null) {
@@ -507,8 +537,11 @@ public class OnlineApi {
 
     public static JSONObject qqLyric(String mid) {
         try {
-            String url = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + enc(mid) + "&format=json&nobase64=1&g_tk=5381";
-            JSONObject j = wrapObj(get(url, "https://y.qq.com/portal/player.html"));
+            String qs = "songmid=" + enc(mid) + "&format=json&nobase64=1&g_tk=5381";
+            JSONObject j = wrapObj(qqGetAny(new String[] {
+                    "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?" + qs,
+                    "https://c6.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?" + qs
+            }, "https://y.qq.com/portal/player.html"));
             String lyric = decodeEntities(j.optString("lyric", ""));
             String trans = decodeEntities(j.optString("trans", ""));
             return lyricObj(lyric, trans);
@@ -518,9 +551,12 @@ public class OnlineApi {
     }
 
     public static JSONArray qqTopList(int topId, int limit) throws Exception {
-        String url = "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=" + topId + "&format=json&page=detail&num=" + limit
+        String qs = "topid=" + topId + "&format=json&page=detail&num=" + limit
                 + "&song_begin=0&tpl=3&type=top&cr=1&new_json=1";
-        JSONObject j = wrapObj(get(url, "https://y.qq.com/"));
+        JSONObject j = wrapObj(qqGetAny(new String[] {
+                "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?" + qs,
+                "https://c6.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?" + qs
+        }, "https://y.qq.com/"));
         JSONArray songlist = j.optJSONArray("songlist");
         List<JSONObject> out = new ArrayList<>();
         if (songlist == null) return toArray(out);
@@ -538,7 +574,10 @@ public class OnlineApi {
     public static JSONArray qqHotKey() {
         List<String> out = new ArrayList<>();
         try {
-            JSONObject j = wrapObj(get("https://c.y.qq.com/splcloud/fcgi-bin/gethotkey.fcg?format=json&inCharset=utf8&outCharset=utf-8", "https://y.qq.com/"));
+            JSONObject j = wrapObj(qqGetAny(new String[] {
+                    "https://c.y.qq.com/splcloud/fcgi-bin/gethotkey.fcg?format=json&inCharset=utf8&outCharset=utf-8",
+                    "https://c6.y.qq.com/splcloud/fcgi-bin/gethotkey.fcg?format=json&inCharset=utf8&outCharset=utf-8"
+            }, "https://y.qq.com/"));
             JSONObject data = j.optJSONObject("data");
             JSONArray hk = data != null ? data.optJSONArray("hotkey") : null;
             if (hk != null) {

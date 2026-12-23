@@ -547,7 +547,7 @@ public class EchoBridge {
                 pending.put("platform", p);
                 pending.put("name", platformDisplayName(p));
                 pending.put("status", "fail");
-                pending.put("ms", 8000);
+                pending.put("ms", 15000);
                 pending.put("count", 0);
                 pending.put("error", "检测超时");
             } catch (Exception e) { /* ignore */ }
@@ -584,7 +584,7 @@ public class EchoBridge {
                 latch.countDown();
             });
         }
-        try { latch.await(8, TimeUnit.SECONDS); } catch (InterruptedException ignored) { /* ignore */ }
+        try { latch.await(15, TimeUnit.SECONDS); } catch (InterruptedException ignored) { /* ignore */ }
         ex.shutdownNow();
         JSONArray items = new JSONArray();
         for (JSONObject it : out) if (it != null) items.put(it);

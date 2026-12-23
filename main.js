@@ -1061,7 +1061,7 @@ async function checkSourceHealth(payload) {
       if (!table[p]) throw new Error('不支持的平台');
       const list = await Promise.race([
         Promise.resolve().then(() => table[p](keyword, 3)),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('检测超时')), 7000)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('检测超时')), 15000)),
       ]);
       ms = Date.now() - t0;
       count = Array.isArray(list) ? list.length : 0;

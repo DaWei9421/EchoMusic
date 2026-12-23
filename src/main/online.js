@@ -160,10 +160,34 @@ async function fallbackLyricBySearch(name, singer) {
 }
 
 /* ------------------------------ QQ音乐 ------------------------------ */
+// QQ 音乐接口在不同地区/运营商线路差异较大：单次短超时依次尝试多个域名与备用路径，避免一个节点慢导致整体失效
+async function qqFetchAny(urls, opts = {}) {
+  let lastErr = null;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        headers: Object.assign({ 'User-Agent': UA, Accept: 'application/json, text/plain, */*' }, opts.headers || {}),
+        signal: AbortSignal.timeout(opts.timeout || 4500),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      try { return JSON.parse(text); } catch (e) { throw new Error('接口返回格式异常'); }
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (lastErr && (lastErr.name === 'TimeoutError' || lastErr.name === 'AbortError')) throw new Error('请求超时，请检查网络后重试');
+  throw lastErr || new Error('请求失败');
+}
 async function qqSearch(keyword, limit = 30, page = 1) {
-  const url = `https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w=${encodeURIComponent(keyword)}&p=${Math.max(1, page)}&n=${limit}&format=json&cr=1&new_json=1`;
+  const qs = `w=${encodeURIComponent(keyword)}&p=${Math.max(1, page)}&n=${limit}&format=json&cr=1&new_json=1`;
+  const urls = [
+    `https://c.y.qq.com/soso/fcgi-bin/client_search_cp?${qs}`,
+    `https://c6.y.qq.com/soso/fcgi-bin/client_search_cp?${qs}`,
+    `https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp?${qs}`,
+  ];
   let data;
-  try { data = await fetchJSON(url, { headers: { Referer: 'https://y.qq.com/' } }); } catch (e) { throw new Error('在线搜索失败（网络不可用或接口受限）：' + e.message); }
+  try { data = await qqFetchAny(urls, { headers: { Referer: 'https://y.qq.com/' } }); } catch (e) { throw new Error('在线搜索失败（网络不可用或接口受限）：' + e.message); }
   const list = (data && data.data && data.data.song && data.data.song.list) || [];
   return list.map(s => {
     const id = String(s.mid || '');
@@ -187,7 +211,11 @@ async function qqLyric(mid) {
   if (!mid) return { lyric: '', tlyric: '' };
   const dec = s => String(s || '').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (m, n) => { try { return String.fromCharCode(parseInt(n, 10)); } catch (e) { return m; } });
   try {
-    const data = await fetchJSON(`https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${encodeURIComponent(mid)}&format=json&nobase64=1&g_tk=5381`, { headers: { Referer: 'https://y.qq.com/portal/player.html' } });
+    const qs = `songmid=${encodeURIComponent(mid)}&format=json&nobase64=1&g_tk=5381`;
+    const data = await qqFetchAny([
+      `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?${qs}`,
+      `https://c6.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?${qs}`,
+    ], { headers: { Referer: 'https://y.qq.com/portal/player.html' } });
     return { lyric: dec(data && data.lyric), tlyric: dec(data && data.trans) };
   } catch (e) {
     return { lyric: '', tlyric: '' };
@@ -286,9 +314,14 @@ async function miguLyric(lyricUrl) {
 /* ------------------------------ 榜单与热搜 ------------------------------ */
 // QQ 音乐榜单：26 热歌 / 4 飙升 / 27 新歌
 async function qqTopList(topId = 26, limit = 30) {
-  const url = `https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=${encodeURIComponent(topId)}&format=json&page=detail&num=${Math.max(1, Math.min(60, limit))}&song_begin=0&tpl=3&type=top&cr=1&new_json=1`;
+  const qs = `topid=${encodeURIComponent(topId)}&format=json&page=detail&num=${Math.max(1, Math.min(60, limit))}&song_begin=0&tpl=3&type=top&cr=1&new_json=1`;
   let data;
-  try { data = await fetchJSON(url, { headers: { Referer: 'https://y.qq.com/' } }); } catch (e) { throw new Error('榜单获取失败：' + e.message); }
+  try {
+    data = await qqFetchAny([
+      `https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?${qs}`,
+      `https://c6.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?${qs}`,
+    ], { headers: { Referer: 'https://y.qq.com/' } });
+  } catch (e) { throw new Error('榜单获取失败：' + e.message); }
   const list = (data && data.songlist) || [];
   return list.map(it => {
     const s = (it && it.data) || it || {};
@@ -311,7 +344,11 @@ async function qqTopList(topId = 26, limit = 30) {
 
 async function qqHotKey() {
   try {
-    const data = await fetchJSON('https://c.y.qq.com/splcloud/fcgi-bin/gethotkey.fcg?format=json&g_tk=5381', { headers: { Referer: 'https://y.qq.com/' } });
+    const qs = 'format=json&g_tk=5381';
+    const data = await qqFetchAny([
+      `https://c.y.qq.com/splcloud/fcgi-bin/gethotkey.fcg?${qs}`,
+      `https://c6.y.qq.com/splcloud/fcgi-bin/gethotkey.fcg?${qs}`,
+    ], { headers: { Referer: 'https://y.qq.com/' } });
     const list = (data && data.data && data.data.hotkey) || [];
     return list.map(x => decodeEntities(String((x && x.k) || '')).trim()).filter(Boolean);
   } catch (e) {

@@ -270,7 +270,7 @@ function buildAndroid(version) {
 function pruneOldArtifacts(version) {
   if (!fs.existsSync(DIST)) return;
   for (const name of fs.readdirSync(DIST)) {
-    const m = /^Music-Setup-(\d+\.\d+\.\d+)\.exe$/.exec(name) || /^Music-v(\d+\.\d+\.\d+)-(win32-x64\.zip|android\.apk)$/.exec(name);
+    const m = /^Music-Setup-(\d+\.\d+\.\d+)(?:\.exe(?:\.blockmap)?|\.__uninstaller\.exe)$/.exec(name) || /^Music-v(\d+\.\d+\.\d+)-(win32-x64\.zip|android\.apk)$/.exec(name);
     if (m && m[1] !== version) {
       fs.rmSync(path.join(DIST, name), { force: true });
       log(`已清理旧版本产物：dist/${name}`);
