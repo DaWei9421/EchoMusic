@@ -12,7 +12,9 @@ import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Looper;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -397,6 +399,9 @@ public class EchoBridge {
             case "sources:search": return sourcesSearch(data);
             case "app:checkUpdate": return appCheckUpdate();
             case "app:openExternal": return appOpenExternal(data);
+            case "app:downloadUpdate": return appDownloadUpdate(data);
+            case "app:updateStatus": return appUpdateStatus();
+            case "app:installUpdate": return appInstallUpdate(data);
             case "sources:resolveUrl": return sourcesResolve(data);
             case "sources:lyric": return sourcesLyric(data);
             case "sources:importFile":
@@ -739,6 +744,282 @@ public class EchoBridge {
             return ok();
         } catch (Throwable t) {
             return fail(friendlyError(t));
+        }
+    }
+
+    /* ------------------------------ 应用内更新下载与安装 ------------------------------ */
+
+    private final Object updateLock = new Object();
+    private String updateState = "idle";
+    private int updatePercent = 0;
+    private long updateReceived = 0;
+    private long updateTotal = 0;
+    private long updateSize = 0;
+    private String updateName = "";
+    private String updateVersion = "";
+    private String updatePath = "";
+    private String updateError = "";
+
+    private JSONObject updateSnapshot() {
+        JSONObject o = new JSONObject();
+        synchronized (updateLock) {
+            try {
+                o.put("ok", true);
+                o.put("state", updateState);
+                o.put("percent", updatePercent);
+                o.put("received", updateReceived);
+                o.put("total", updateTotal);
+                o.put("size", updateSize);
+                o.put("name", updateName);
+                o.put("version", updateVersion);
+                o.put("path", updatePath);
+                o.put("file", updatePath);
+                if (updateError != null && !updateError.isEmpty()) o.put("error", updateError);
+            } catch (Exception e) { /* ignore */ }
+        }
+        return o;
+    }
+
+    private static String sanitizeApkName(String raw, String version) {
+        String base = raw == null ? "" : raw.trim();
+        int cut = Math.max(base.lastIndexOf('/'), base.lastIndexOf('\\'));
+        if (cut >= 0) base = base.substring(cut + 1);
+        base = base.replaceAll("[^A-Za-z0-9._-]", "_").replaceAll("^[.]+", "");
+        if (base.isEmpty()) {
+            String v = version == null ? "" : version.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+            base = "Music-v" + (v.isEmpty() ? "update" : v) + "-android.apk";
+        }
+        if (!base.toLowerCase(Locale.ROOT).endsWith(".apk")) base = base + ".apk";
+        return base;
+    }
+
+    private Object appUpdateStatus() {
+        return updateSnapshot();
+    }
+
+    private Object appDownloadUpdate(JSONObject data) {
+        String url = data.optString("url", "").trim();
+        if (!(url.startsWith("http://") || url.startsWith("https://"))) return fail("仅支持 http/https 更新地址");
+        synchronized (updateLock) {
+            if ("downloading".equals(updateState)) {
+                JSONObject o = fail("已有更新包正在下载，请稍候");
+                try { o.put("busy", true); } catch (Exception e) { /* ignore */ }
+                return o;
+            }
+        }
+        String version = data.optString("version", "").trim();
+        String name = sanitizeApkName(data.optString("assetName", data.optString("name", "")), version);
+        File dir = new File(act.getCacheDir(), "updates");
+        if (!dir.exists()) dir.mkdirs();
+        final File file = new File(dir, name);
+        try { if (file.exists()) file.delete(); } catch (Exception e) { /* ignore */ }
+        final String downloadUrl = url;
+        synchronized (updateLock) {
+            updateState = "downloading";
+            updatePercent = 0;
+            updateReceived = 0;
+            updateTotal = 0;
+            updateSize = 0;
+            updateName = name;
+            updateVersion = version;
+            updatePath = file.getAbsolutePath();
+            updateError = "";
+        }
+        emit("update:progress", updateSnapshot());
+        Thread th = new Thread(() -> runUpdateDownload(downloadUrl, file, version, name), "echo-update-download");
+        th.setDaemon(true);
+        th.start();
+        try {
+            JSONObject o = ok();
+            o.put("started", true);
+            o.put("name", name);
+            o.put("path", file.getAbsolutePath());
+            return o;
+        } catch (Exception e) {
+            return fail(friendlyError(e));
+        }
+    }
+
+    private String friendlyUpdateError(Throwable t) {
+        if (t instanceof SocketTimeoutException) return "下载超时，请检查网络后重试";
+        if (t instanceof UnknownHostException || t instanceof ConnectException) return "网络不可用，请检查网络后重试";
+        String msg = t.getMessage();
+        return (msg == null || msg.isEmpty()) ? "下载失败，请重试" : msg;
+    }
+
+    private void cleanupOldUpdateFiles(File keep) {
+        try {
+            File dir = keep.getParentFile();
+            if (dir == null) return;
+            File[] list = dir.listFiles();
+            if (list == null) return;
+            for (File f : list) {
+                if (f == null || !f.isFile()) continue;
+                if (f.getAbsolutePath().equals(keep.getAbsolutePath())) continue;
+                try { f.delete(); } catch (Exception e) { /* ignore */ }
+            }
+        } catch (Exception e) { /* ignore */ }
+    }
+
+    private HttpURLConnection openUpdateConnection(String rawUrl) throws IOException {
+        String current = rawUrl;
+        for (int i = 0; i < 6; i++) {
+            URL u = new URL(current);
+            String proto = u.getProtocol();
+            if (!("http".equals(proto) || "https".equals(proto))) throw new IOException("不支持的下载协议");
+            HttpURLConnection c = (HttpURLConnection) u.openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+            c.setRequestProperty("User-Agent", "EchoMusic-Android");
+            c.setRequestProperty("Accept", "application/octet-stream,*/*");
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                try { c.disconnect(); } catch (Exception e) { /* ignore */ }
+                if (loc == null || loc.isEmpty()) throw new IOException("下载地址重定向无效");
+                current = new URL(u, loc).toString();
+                continue;
+            }
+            if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
+                try { c.disconnect(); } catch (Exception e) { /* ignore */ }
+                throw new IOException("下载失败，HTTP " + code);
+            }
+            return c;
+        }
+        throw new IOException("下载地址重定向次数过多");
+    }
+
+    private void runUpdateDownload(String url, File file, String version, String name) {
+        File tmp = new File(file.getAbsolutePath() + ".part");
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        FileOutputStream out = null;
+        try {
+            conn = openUpdateConnection(url);
+            long total = conn.getContentLengthLong();
+            in = conn.getInputStream();
+            out = new FileOutputStream(tmp);
+            byte[] buf = new byte[65536];
+            long received = 0;
+            long lastEmit = 0;
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                out.write(buf, 0, n);
+                received += n;
+                int pct = total > 0 ? (int) Math.min(99, received * 100 / total) : 0;
+                synchronized (updateLock) {
+                    updateReceived = received;
+                    updateTotal = total;
+                    updatePercent = pct;
+                }
+                long now = System.currentTimeMillis();
+                if (now - lastEmit >= 220) {
+                    lastEmit = now;
+                    emit("update:progress", updateSnapshot());
+                }
+            }
+            out.flush();
+            try { out.getFD().sync(); } catch (Exception e) { /* ignore */ }
+            out.close();
+            out = null;
+            in.close();
+            in = null;
+            if (tmp.length() < 100 * 1024) throw new IOException("安装包不完整，请重试");
+            if (file.exists()) file.delete();
+            if (!tmp.renameTo(file)) throw new IOException("保存安装包失败");
+            synchronized (updateLock) {
+                updateState = "done";
+                updatePercent = 100;
+                updateReceived = file.length();
+                updateTotal = file.length();
+                updateSize = file.length();
+                updateName = file.getName();
+                updateVersion = version;
+                updatePath = file.getAbsolutePath();
+                updateError = "";
+            }
+            cleanupOldUpdateFiles(file);
+            emit("update:progress", updateSnapshot());
+        } catch (Throwable t) {
+            try { if (out != null) out.close(); } catch (Exception e) { /* ignore */ }
+            try { if (tmp.exists()) tmp.delete(); } catch (Exception e) { /* ignore */ }
+            synchronized (updateLock) {
+                updateState = "error";
+                updatePercent = 0;
+                updateReceived = 0;
+                updateTotal = 0;
+                updateSize = 0;
+                updateName = name;
+                updateVersion = version;
+                updatePath = file.getAbsolutePath();
+                updateError = friendlyUpdateError(t);
+            }
+            emit("update:progress", updateSnapshot());
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception e) { /* ignore */ }
+            try { if (out != null) out.close(); } catch (Exception e) { /* ignore */ }
+            if (conn != null) try { conn.disconnect(); } catch (Exception e) { /* ignore */ }
+        }
+    }
+
+    private void startActivitySync(final Intent intent) throws Exception {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            act.startActivity(intent);
+            return;
+        }
+        final CountDownLatch latch = new CountDownLatch(1);
+        final Throwable[] err = new Throwable[1];
+        act.runOnUiThread(() -> {
+            try { act.startActivity(intent); }
+            catch (Throwable t) { err[0] = t; }
+            finally { latch.countDown(); }
+        });
+        if (!latch.await(6, TimeUnit.SECONDS)) throw new IOException("打开系统界面超时");
+        if (err[0] != null) {
+            if (err[0] instanceof Exception) throw (Exception) err[0];
+            throw new IOException(err[0].getMessage() == null ? "打开系统界面失败" : err[0].getMessage());
+        }
+    }
+
+    private Object appInstallUpdate(JSONObject data) {
+        String name = data.optString("name", "").trim();
+        String rawPath = data.optString("path", data.optString("file", "")).trim();
+        if (name.isEmpty() && !rawPath.isEmpty()) {
+            try { name = new File(rawPath).getName(); } catch (Exception e) { name = ""; }
+        }
+        name = sanitizeApkName(name, "");
+        if (name.isEmpty()) return fail("缺少安装包名称，请重新下载");
+        File dir = new File(act.getCacheDir(), "updates");
+        File apk = new File(dir, name);
+        try {
+            String canonicalDir = dir.getCanonicalPath() + File.separator;
+            if (!apk.getCanonicalPath().startsWith(canonicalDir)) return fail("安装包路径无效");
+        } catch (Exception e) {
+            return fail("安装包路径无效");
+        }
+        if (!apk.isFile() || apk.length() <= 0) return fail("安装包不存在，请重新下载");
+        if (!act.getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.getPackageName()));
+                perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivitySync(perm);
+            } catch (Throwable t) {
+                return fail("请在系统设置中允许本应用安装未知应用：" + friendlyError(t));
+            }
+            JSONObject o = fail("请先允许本应用安装未知应用，返回后再次点击「立即安装」");
+            try { o.put("needPermission", true); } catch (Exception e) { /* ignore */ }
+            return o;
+        }
+        try {
+            Uri uri = Uri.parse("content://" + UpdateFileProvider.AUTHORITY + "/" + Uri.encode(apk.getName()));
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivitySync(intent);
+            return ok();
+        } catch (Throwable t) {
+            return fail("无法启动系统安装器：" + friendlyError(t));
         }
     }
 

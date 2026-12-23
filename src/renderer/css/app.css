@@ -963,3 +963,9 @@ body.mini #pb-mini .icon{transform:rotate(180deg)}
 .upd-line strong.upd-new{color:var(--accent)}
 .upd-notes{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg-3);font-size:12px;color:var(--text-2);line-height:1.75;white-space:pre-wrap;max-height:140px;overflow-y:auto;word-break:break-word}
 .upd-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.upd-progress{margin-top:10px;height:6px;border-radius:999px;background:var(--bg-3);overflow:hidden}
+.upd-progress-bar{height:100%;border-radius:999px;background:var(--accent);transition:width .18s ease}
+.upd-progress-text{margin-top:6px;font-size:12px;color:var(--text-2);line-height:1.6;display:flex;align-items:center;gap:5px;word-break:break-word}
+.upd-progress-text .icon{width:14px;height:14px;flex:none}
+.upd-progress-text.ok{color:var(--accent)}
+.upd-progress-text.err{color:#e5484d}

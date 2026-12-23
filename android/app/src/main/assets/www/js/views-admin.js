@@ -12,6 +12,7 @@
 
   /* ============ 应用更新 / 音源健康 共用 ============ */
   const RELEASE_URL = 'https://github.com/DaWei9421/EchoMusic/releases/latest';
+  let updDl = { state: 'idle' };
   const SRC_HEALTH_ORDER = [
     { id: 'wy', name: '网易云' }, { id: 'kw', name: '酷我' }, { id: 'kg', name: '酷狗' },
     { id: 'tx', name: 'QQ音乐' }, { id: 'mg', name: '咪咕' },
@@ -63,18 +64,59 @@
     '</div>';
   }
 
+  function fmtUpdSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n <= 0) return '—';
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+    return n + ' B';
+  }
+
+  function refreshUpdateCard() {
+    const root = document.querySelector('.view-inner');
+    if (!root || !root.querySelector('#upd-card')) return;
+    replaceBlock(root, '#upd-card', updateBlockHtml());
+  }
+
   function updateBlockHtml() {
     const info = (E.app && E.app.info) || {};
     const cur = info.version || '未知';
+    const isAndroid = !!window.EchoNative;
     const u = V.updateInfo;
     let body;
     if (!u) {
       body = '<div class="upd-line">当前版本 <strong>v' + esc(cur) + '</strong> · 点击右上角「检查更新」获取 GitHub Releases 最新版本</div>';
     } else if (u.hasUpdate) {
+      const sameVer = updDl && updDl.version && String(updDl.version) === String(u.latest || '');
+      const dl = sameVer && updDl.state && updDl.state !== 'idle' ? updDl : null;
+      let dlHtml = '';
+      let downloadBtn = '';
+      if (dl && dl.state === 'downloading') {
+        const pct = Math.max(0, Math.min(100, Number(dl.percent) || 0));
+        const sizeInfo = dl.total > 0 ? '（' + fmtUpdSize(dl.received) + ' / ' + fmtUpdSize(dl.total) + '）' : (dl.received > 0 ? '（' + fmtUpdSize(dl.received) + '）' : '');
+        dlHtml = '<div class="upd-progress"><div class="upd-progress-bar" style="width:' + pct + '%"></div></div>' +
+          '<div class="upd-progress-text">' + icon('download') + '正在应用内下载 ' + esc(dl.name || u.assetName || '安装包') + ' · ' + pct + '%' + sizeInfo + '</div>';
+        downloadBtn = '<button class="btn sm primary" type="button" disabled>' + icon('download') + '下载中 ' + pct + '%</button>';
+      } else if (dl && dl.state === 'done') {
+        dlHtml = '<div class="upd-progress"><div class="upd-progress-bar" style="width:100%"></div></div>' +
+          '<div class="upd-progress-text ok">' + icon('check') + '安装包已下载完成（' + fmtUpdSize(dl.size || dl.received) + '）· ' +
+          (isAndroid ? '点击「安装更新」调起系统安装器' : '点击「安装更新」后应用会自动退出、替换并重启') + '</div>';
+        downloadBtn = '<button class="btn sm primary" type="button" data-set="install-update">' + icon('download') + '安装更新</button>' +
+          '<button class="btn sm ghost" type="button" data-set="download-update">' + icon('refresh') + '重新下载</button>';
+      } else if (dl && dl.state === 'error') {
+        dlHtml = '<div class="upd-progress"><div class="upd-progress-bar" style="width:0%"></div></div>' +
+          '<div class="upd-progress-text err">' + icon('warn') + '下载失败：' + esc(dl.error || '请重试') + '</div>';
+        downloadBtn = '<button class="btn sm primary" type="button" data-set="download-update">' + icon('refresh') + '重试下载</button>';
+      } else if (u.downloadUrl && /^https?:\/\//i.test(u.downloadUrl)) {
+        downloadBtn = '<button class="btn sm primary" type="button" data-set="download-update">' + icon('download') + (u.assetName ? '应用内下载 ' + esc(u.assetName) : '应用内下载更新') + '</button>';
+      } else if (u.downloadUrl) {
+        downloadBtn = '<button class="btn sm primary" type="button" data-set="download-update">' + icon('download') + '下载安装包</button>';
+      }
       body = '<div class="upd-line">当前版本 <strong>v' + esc(cur) + '</strong> → 最新版本 <strong class="upd-new">v' + esc(u.latest || '') + '</strong></div>' +
         (u.notes ? '<div class="upd-notes">' + esc(String(u.notes).slice(0, 500)) + '</div>' : '') +
+        dlHtml +
         '<div class="upd-actions">' +
-          (u.downloadUrl ? '<button class="btn sm primary" type="button" data-set="download-update">' + icon('download') + (u.assetName ? '下载 ' + esc(u.assetName) : '下载安装包') + '</button>' : '') +
+          downloadBtn +
           '<button class="btn sm ghost" type="button" data-set="open-release">' + icon('globe') + '前往 GitHub 发布页</button>' +
         '</div>';
     } else if (u.ok) {
@@ -98,6 +140,25 @@
     tmp.innerHTML = html;
     const next = tmp.firstElementChild;
     if (next) old.replaceWith(next);
+  }
+
+  async function syncUpdateStatus(fallback) {
+    let st = null;
+    try {
+      if (window.echoAPI && window.echoAPI.invoke) st = await window.echoAPI.invoke('app:updateStatus');
+    } catch (e) { /* ignore */ }
+    if (st && st.ok !== false && st.state && st.state !== 'idle') updDl = st;
+    else if (fallback) updDl = fallback;
+    refreshUpdateCard();
+    return updDl;
+  }
+
+  if (window.echoAPI && typeof window.echoAPI.on === 'function') {
+    window.echoAPI.on('update:progress', payload => {
+      if (!payload || typeof payload !== 'object') return;
+      updDl = payload;
+      refreshUpdateCard();
+    });
   }
 
   /* ============ 网易云账号（设置页） ============ */
@@ -565,6 +626,16 @@
         replaceBlock(root, '#upd-card', updateBlockHtml());
       });
     }
+    // 恢复后台可能正在进行的更新下载状态（页面重建或事件遗漏时兜底）
+    if (window.echoAPI && window.echoAPI.invoke) {
+      window.echoAPI.invoke('app:updateStatus').then(st => {
+        if (my !== V.token) return;
+        if (st && st.ok !== false && st.state && st.state !== 'idle') {
+          updDl = st;
+          replaceBlock(root, '#upd-card', updateBlockHtml());
+        }
+      }).catch(() => {});
+    }
 
     root.addEventListener('click', async e => {
       const tc = e.target.closest('.theme-card');
@@ -602,7 +673,61 @@
       }
       if (act === 'download-update') {
         const u = V.updateInfo || {};
-        openExternalUrl(u.downloadUrl || u.htmlUrl || RELEASE_URL);
+        const url = u.downloadUrl || '';
+        if (!url || !/^https?:\/\//i.test(url) || !window.echoAPI || !window.echoAPI.invoke) {
+          openExternalUrl(url || u.htmlUrl || RELEASE_URL);
+          return;
+        }
+        if (updDl && updDl.state === 'downloading') return;
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          const res = await window.echoAPI.invoke('app:downloadUpdate', { url: url, assetName: u.assetName || '', version: u.latest || '' });
+          if (res && res.ok === false) {
+            if (!res.busy) U.toast('开始下载失败：' + (res.error || '未知错误'), 'error', 2800);
+            else U.toast(res.error || '已有更新包正在下载', 'info', 2200);
+            await syncUpdateStatus();
+            return;
+          }
+          await syncUpdateStatus({ state: 'downloading', percent: 0, received: 0, total: 0, name: (res && res.name) || u.assetName || '', version: u.latest || '', path: (res && res.path) || '', size: 0 });
+          U.toast('已开始应用内下载，可在本页查看进度', 'info', 2000);
+        } catch (err) {
+          U.toast('开始下载失败：' + ((err && err.message) || String(err)), 'error', 2800);
+          if (btn && document.body.contains(btn)) btn.disabled = false;
+        }
+        return;
+      }
+      if (act === 'install-update') {
+        const u = V.updateInfo || {};
+        const dl = updDl || {};
+        if (!window.echoAPI || !window.echoAPI.invoke) {
+          U.toast('当前环境不支持应用内安装', 'error');
+          return;
+        }
+        if (btn.disabled) return;
+        btn.disabled = true;
+        const oldHtml = btn.innerHTML;
+        btn.innerHTML = icon('refresh') + '正在准备安装…';
+        let res;
+        try {
+          res = await window.echoAPI.invoke('app:installUpdate', {
+            path: dl.path || dl.file || '', file: dl.path || dl.file || '',
+            name: dl.name || u.assetName || '', version: dl.version || u.latest || '',
+          });
+        } catch (err) {
+          res = { ok: false, error: (err && err.message) || String(err) };
+        }
+        if (res && res.ok) {
+          if (res.willRestart) U.toast('更新已准备完成，应用即将退出并自动更新重启…', 'success', 3200);
+          else U.toast('正在调起系统安装器，请按系统提示完成安装', 'success', 3000);
+          if (!res.willRestart) refreshUpdateCard();
+        } else if (res && res.needPermission) {
+          U.toast(res.error || '请先允许本应用安装未知应用，返回后再次点击「安装更新」', 'info', 4400);
+          if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = oldHtml; }
+        } else {
+          U.toast((res && res.error) || '安装失败，请重试', 'error', 3600);
+          if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = oldHtml; }
+        }
         return;
       }
       if (act === 'open-release') {
