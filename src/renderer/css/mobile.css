@@ -848,6 +848,34 @@ html.mobile .mine-foot{
   padding:24px 0 8px;letter-spacing:.4px;line-height:1.7;
 }
 
+/* ---------- 歌手聚合 / 音源状态 / 更新 ---------- */
+html.mobile .artist-card{padding:12px 14px;gap:12px;margin-bottom:12px;border-radius:14px}
+html.mobile .artist-avatar{width:50px;height:50px}
+html.mobile .artist-card-name{font-size:16px}
+html.mobile .artist-card-sub{font-size:11.5px}
+html.mobile .artist-card-go{width:30px;height:30px}
+html.mobile .artist-hero{padding:16px 14px;gap:14px;margin-bottom:14px;border-radius:16px}
+html.mobile .artist-hero-avatar{width:76px;height:76px}
+html.mobile .artist-hero-name{font-size:20px;margin-bottom:4px}
+html.mobile .artist-hero-meta{font-size:11.5px;margin-bottom:10px}
+html.mobile .artist-hero-actions .btn{height:34px;padding:0 12px;font-size:12.5px;border-radius:17px}
+html.mobile .src-health-card{padding:13px 14px;border-radius:14px;background:var(--m-card);box-shadow:var(--m-card-shadow)}
+html.mobile .src-health-head{gap:8px;margin-bottom:10px}
+html.mobile .src-health-title{font-size:13.5px}
+html.mobile .src-health-sub{font-size:11.5px}
+html.mobile .src-health-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+html.mobile .src-health-item{padding:8px 9px;font-size:12px;border-radius:10px;gap:6px;flex-wrap:wrap}
+html.mobile .src-health-ms{margin-left:auto;font-size:11px}
+html.mobile .src-health-cur{font-size:10.5px}
+html.mobile .src-health-foot{font-size:11.5px;gap:8px;align-items:flex-start}
+html.mobile .src-health-strip{padding:7px 9px;gap:7px;border-radius:10px}
+html.mobile .src-health-chip{height:23px;padding:0 8px;font-size:11px}
+html.mobile .src-health-strip-right{gap:7px}
+html.mobile .src-health-time{display:none}
+html.mobile .src-health-refresh{height:24px;padding:0 9px;font-size:11px}
+html.mobile .upd-card{margin:0;padding:13px 14px;border-radius:14px;background:var(--m-card);box-shadow:var(--m-card-shadow)}
+html.mobile .upd-notes{max-height:120px;font-size:11.5px}
+
 /* ---------- 动画 ---------- */
 @keyframes mspin{to{transform:rotate(360deg)}}
 @keyframes msheet{from{transform:translateY(100%)}to{transform:none}}

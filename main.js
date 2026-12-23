@@ -919,12 +919,114 @@ function wySessionClear() {
   return { ok: true };
 }
 
+/* ------------------------------ 更新检查 与 音源健康检测 ------------------------------ */
+const UPDATE_REPO = 'DaWei9421/EchoMusic';
+const RELEASE_PAGE_URL = `https://github.com/${UPDATE_REPO}/releases/latest`;
+const UPDATE_API_URL = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
+const HEALTH_PLATFORM_NAMES = { wy: '网易云', kw: '酷我', tx: 'QQ音乐', kg: '酷狗', mg: '咪咕' };
+const HEALTH_PLATFORMS = ['kw', 'tx', 'kg', 'mg', 'wy'];
+
+function parseVersion(v) {
+  return String(v || '').replace(/^v/i, '').split(/[.\-+]/).map(x => parseInt(x, 10) || 0);
+}
+function compareVersion(a, b) {
+  const x = parseVersion(a), y = parseVersion(b);
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+async function fetchJsonWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms || 10000);
+  try {
+    const resp = await fetch(url, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'EchoMusic' },
+      signal: ctrl.signal,
+    });
+    if (!resp.ok) throw new Error('GitHub 返回 HTTP ' + resp.status);
+    return await resp.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function checkAppUpdate() {
+  const current = app.getVersion();
+  try {
+    const data = await fetchJsonWithTimeout(UPDATE_API_URL, 10000);
+    const tag = String((data && (data.tag_name || data.name)) || '').trim();
+    const latest = tag.replace(/^v/i, '') || current;
+    const assets = Array.isArray(data && data.assets) ? data.assets : [];
+    const picked = process.platform === 'win32'
+      ? (assets.find(a => /\.zip$/i.test(a.name || '')) || assets.find(a => /\.exe$/i.test(a.name || '')) || null)
+      : (assets.find(a => /\.(dmg|zip|AppImage)$/i.test(a.name || '')) || null);
+    return {
+      ok: true,
+      current,
+      latest,
+      hasUpdate: compareVersion(latest, current) > 0,
+      htmlUrl: (data && data.html_url) || RELEASE_PAGE_URL,
+      downloadUrl: (picked && picked.browser_download_url) || (data && data.html_url) || RELEASE_PAGE_URL,
+      assetName: (picked && picked.name) || '',
+      notes: String((data && data.body) || '').slice(0, 1200),
+      publishedAt: (data && data.published_at) || '',
+      assets: assets.map(a => ({ name: a.name, url: a.browser_download_url, size: a.size })),
+    };
+  } catch (e) {
+    return { ok: false, current, error: (e && e.message) || String(e), htmlUrl: RELEASE_PAGE_URL, downloadUrl: RELEASE_PAGE_URL };
+  }
+}
+async function checkSourceHealth(payload) {
+  payload = payload || {};
+  const keyword = String(payload.keyword || '').trim() || '周杰伦';
+  const want = Array.isArray(payload.platforms) && payload.platforms.length ? payload.platforms : HEALTH_PLATFORMS;
+  const table = {
+    wy: (kw, limit) => online.neteaseSearch(kw, limit, 0),
+    kw: (kw, limit) => online.kuwoSearch(kw, limit, 1),
+    tx: (kw, limit) => online.qqSearch(kw, limit, 1),
+    kg: (kw, limit) => online.kugouSearch(kw, limit, 1),
+    mg: (kw, limit) => online.miguSearch(kw, limit, 1),
+  };
+  const items = await Promise.all(want.map(async p => {
+    const t0 = Date.now();
+    let status = 'fail', ms = 0, error = '', count = 0;
+    try {
+      if (!table[p]) throw new Error('不支持的平台');
+      const list = await Promise.race([
+        Promise.resolve().then(() => table[p](keyword, 3)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('检测超时')), 7000)),
+      ]);
+      ms = Date.now() - t0;
+      count = Array.isArray(list) ? list.length : 0;
+      if (count > 0) status = ms > 3000 ? 'slow' : 'ok';
+      else error = '无检索结果';
+    } catch (e) {
+      ms = Date.now() - t0;
+      error = (e && e.message) || String(e);
+    }
+    return { platform: p, name: HEALTH_PLATFORM_NAMES[p] || p, status, ms, count, error };
+  }));
+  return { ok: true, items, keyword, checkedAt: Date.now() };
+}
+
 /* ------------------------------ IPC ------------------------------ */
 function registerIpc() {
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(), userData: userDataDir, coversDir, scriptsDir,
     defaultDownloadDir: path.join(app.getPath('music'), 'Music下载'), platform: process.platform, appTitle: APP_TITLE,
   }));
+  ipcMain.handle('app:checkUpdate', () => checkAppUpdate());
+  ipcMain.handle('app:openExternal', (_e, payload) => {
+    const url = typeof payload === 'string' ? payload : (payload && payload.url) || '';
+    if (!/^https?:\/\//i.test(url)) return { ok: false, error: '仅支持打开 http/https 链接' };
+    try { shell.openExternal(url); return { ok: true }; } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
+  });
+  ipcMain.handle('sources:health', async (_e, payload) => {
+    try { return await checkSourceHealth(payload || {}); }
+    catch (e) { return { ok: false, items: [], error: (e && e.message) || String(e) }; }
+  });
 
   ipcMain.handle('netease:weapi', async (_e, payload) => {
     payload = payload || {};

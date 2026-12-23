@@ -34,6 +34,7 @@
         desktopLyric: false, volume: 0.8, muted: false, mode: 'loop', searchPlatform: 'wy', heartMode: false,
         closeToTray: true, minimizeToTray: false, mediaKeys: true,
         playbackRate: 1, lyricOffsetMs: 0, eqPreset: 'off',
+        autoSwitchSource: true, updateCheckedAt: 0,
       },
       liked: [], recent: [], playlists: [], localFolders: [], localTracks: [], downloads: [],
       wyLiked: [], wyLikedPid: '', wyLikedAt: 0, wyTotal: 0,

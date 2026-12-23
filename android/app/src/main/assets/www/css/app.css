@@ -873,3 +873,95 @@ body.mini #pb-mini .icon{transform:rotate(180deg)}
 .ls-item-name{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ls-item-sub{font-size:11.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .ls-item .chip{flex:none}
+
+/* ============ 歌手聚合 ============ */
+.tr-artist{cursor:pointer;transition:color .15s}
+.tr-artist:hover{color:var(--accent);text-decoration:underline}
+.artist-card{
+  display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:14px 18px;margin-bottom:16px;
+  border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 20%,var(--border));
+  background:linear-gradient(120deg,var(--accent-weak),color-mix(in srgb,var(--accent) 3%,var(--bg-2)));
+  transition:transform .16s,box-shadow .16s,border-color .16s;cursor:pointer;
+}
+.artist-card:hover{transform:translateY(-1px);box-shadow:var(--shadow-sm);border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.artist-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.artist-card-info{flex:1;min-width:0}
+.artist-card-kicker{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--accent);letter-spacing:.5px;margin-bottom:3px}
+.artist-card-kicker .icon{width:13px;height:13px}
+.artist-card-name{font-size:19px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist-card-sub{font-size:12px;color:var(--text-3);margin-top:3px}
+.artist-card-go{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;flex:none}
+.artist-card-go .icon{width:17px;height:17px}
+.artist-hero{
+  display:flex;align-items:center;gap:22px;padding:22px 24px;margin-bottom:20px;border-radius:18px;
+  border:1px solid var(--border);background:linear-gradient(130deg,var(--bg-2),var(--bg-3));
+}
+.artist-hero-avatar{width:116px;height:116px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 14px 30px rgba(0,0,0,.24)}
+.artist-hero-info{flex:1;min-width:0}
+.artist-hero-name{font-size:26px;font-weight:800;letter-spacing:.3px;margin-bottom:6px;word-break:break-word}
+.artist-hero-meta{font-size:12.5px;color:var(--text-3);line-height:1.7;margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.artist-hero-actions{margin-top:2px}
+
+/* ============ 音源状态 / 自动换源 ============ */
+.src-health-card{border-radius:15px;border:1px solid var(--border);background:var(--bg-2);padding:16px 20px;margin-bottom:18px}
+.src-health-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+.src-health-title{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--text)}
+.src-health-title .icon{width:17px;height:17px;color:var(--accent)}
+.src-health-sub{font-size:12px;color:var(--text-3);margin-top:4px;line-height:1.7}
+.src-health-sub strong{color:var(--text)}
+.src-health-actions{display:flex;align-items:center;gap:8px;flex:none}
+.src-health-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
+.src-health-item{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:11px;border:1px solid var(--border);
+  background:var(--bg-3);color:var(--text-2);font-size:12.5px;cursor:pointer;text-align:left;transition:.15s;
+}
+.src-health-item:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--border));color:var(--text)}
+.src-health-item.current{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));background:var(--accent-weak)}
+.src-health-item.fail{opacity:.72}
+.src-health-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--text-3)}
+.src-health-dot.ok{background:#2fa85a;box-shadow:0 0 0 3px color-mix(in srgb,#2fa85a 18%,transparent)}
+.src-health-dot.slow{background:#e09a12;box-shadow:0 0 0 3px color-mix(in srgb,#e09a12 18%,transparent)}
+.src-health-dot.fail{background:#e5484d;box-shadow:0 0 0 3px color-mix(in srgb,#e5484d 18%,transparent)}
+.src-health-name{font-weight:600;color:var(--text)}
+.src-health-state{font-size:11.5px;font-weight:600}
+.src-health-state.ok{color:#2fa85a}
+.src-health-state.slow{color:#d08a0e}
+.src-health-state.fail{color:#e5484d}
+.src-health-state.unknown{color:var(--text-3)}
+.src-health-ms{font-size:11.5px;color:var(--text-3);margin-left:auto;white-space:nowrap}
+.src-health-cur{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--accent);white-space:nowrap}
+.src-health-cur .icon{width:12px;height:12px}
+.src-health-item .src-health-cur:empty{display:none}
+.src-health-foot{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-2);font-size:12.5px;color:var(--text-2)}
+.src-health-strip{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-bottom:12px;padding:8px 12px;border-radius:11px;background:var(--bg-3);border:1px solid var(--border-2);
+}
+.src-health-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.src-health-chip{
+  display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:12px;
+  font-size:11.5px;color:var(--text-2);background:var(--bg-2);border:1px solid transparent;cursor:pointer;transition:.15s;white-space:nowrap;
+}
+.src-health-chip:hover{color:var(--text);border-color:var(--border)}
+.src-health-chip.current{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-weak);font-weight:600}
+.src-health-chip .src-health-state{margin-left:2px}
+.src-health-strip-right{display:flex;align-items:center;gap:10px;flex:none}
+.src-health-time{font-size:11.5px;color:var(--text-3);white-space:nowrap}
+.src-health-refresh{
+  display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:13px;
+  font-size:11.5px;color:var(--text-2);background:var(--bg-2);cursor:pointer;transition:.15s;
+}
+.src-health-refresh:hover{color:var(--accent);background:var(--accent-weak)}
+.src-health-refresh:disabled{opacity:.55;cursor:default}
+.src-health-refresh .icon{width:13px;height:13px}
+.search-switch-note{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-weight:600}
+.search-switch-note .icon{width:13px;height:13px}
+
+/* ============ 应用内更新 ============ */
+.upd-card{margin:0 20px 18px;padding:16px 18px;border-radius:14px;border:1px solid var(--border);background:var(--bg);}
+.upd-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.upd-line{font-size:12.5px;color:var(--text-2);line-height:1.7}
+.upd-line strong{color:var(--text)}
+.upd-line strong.upd-new{color:var(--accent)}
+.upd-notes{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg-3);font-size:12px;color:var(--text-2);line-height:1.75;white-space:pre-wrap;max-height:140px;overflow-y:auto;word-break:break-word}
+.upd-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}

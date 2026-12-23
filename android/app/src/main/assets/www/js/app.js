@@ -852,6 +852,34 @@
     });
   }
 
+  /* ---------- 应用内更新检查（GitHub Releases） ---------- */
+  const UPDATE_INTERVAL = 12 * 3600 * 1000;
+  function checkUpdate(force) {
+    if (V.updatePromise) return V.updatePromise;
+    V.updatePromise = window.echoAPI.invoke('app:checkUpdate')
+      .then(res => {
+        if (res && typeof res === 'object') {
+          V.updateInfo = res;
+          if (res.ok) {
+            S.settings.updateCheckedAt = Date.now();
+            St.save();
+            if (res.hasUpdate) {
+              U.toast('发现新版本 v' + (res.latest || '') + '，可在「设置 → 数据与关于」查看', 'info', 4000);
+            }
+          }
+          St.emit('update', res);
+        }
+        return res || { ok: false };
+      })
+      .catch(() => null)
+      .then(r => { V.updatePromise = null; return r; });
+    return V.updatePromise;
+  }
+  function maybeCheckUpdate() {
+    if (Date.now() - Number(S.settings.updateCheckedAt || 0) < UPDATE_INTERVAL) return;
+    checkUpdate(false);
+  }
+
   /* ============================================================
    *  启动
    * ============================================================ */
@@ -892,6 +920,7 @@
     window.echoAPI.invoke('win:isMaximized').then(applyWinState).catch(() => {});
     document.addEventListener('visibilitychange', () => scheduleTick());
     scheduleTick();
+    maybeCheckUpdate();
     if (S.settings.desktopLyric) setDesktopLyric(true);
     // 已登录网易云时，后台自动同步「我喜欢的音乐」歌单（仅元数据，播放仍走内置音源）
     if (window.EchoNetEase && window.EchoNetEase.ready) {
@@ -921,6 +950,7 @@
     closeLyricPage: closeLyricPage,
     setDesktopLyric: setDesktopLyric,
     toggleQueue: toggleQueue,
+    checkUpdate: checkUpdate,
     info: {},
   };
 

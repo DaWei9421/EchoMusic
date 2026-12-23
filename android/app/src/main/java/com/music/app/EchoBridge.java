@@ -3,6 +3,7 @@ package com.music.app;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Insets;
@@ -390,7 +391,10 @@ public class EchoBridge {
             case "sources:list": return sourcesList();
             case "sources:builtin": return sourcesBuiltin();
             case "sources:http": return sourcesHttp(data);
+            case "sources:health": return sourcesHealth(data);
             case "sources:search": return sourcesSearch(data);
+            case "app:checkUpdate": return appCheckUpdate();
+            case "app:openExternal": return appOpenExternal(data);
             case "sources:resolveUrl": return sourcesResolve(data);
             case "sources:lyric": return sourcesLyric(data);
             case "sources:importFile":
@@ -482,6 +486,191 @@ public class EchoBridge {
             o.put("downloadDir", musicDir.getAbsolutePath());
         } catch (Exception e) { /* ignore */ }
         return o;
+    }
+
+    /* ------------------------------ 音源健康检测 与 应用更新 ------------------------------ */
+
+    private static final String RELEASE_PAGE_URL = "https://github.com/DaWei9421/EchoMusic/releases/latest";
+    private static final String UPDATE_API_URL = "https://api.github.com/repos/DaWei9421/EchoMusic/releases/latest";
+
+    private static String platformDisplayName(String p) {
+        if ("wy".equals(p)) return "网易云";
+        if ("kw".equals(p)) return "酷我";
+        if ("tx".equals(p)) return "QQ音乐";
+        if ("kg".equals(p)) return "酷狗";
+        if ("mg".equals(p)) return "咪咕";
+        return p;
+    }
+
+    private Object sourcesHealth(JSONObject data) {
+        final String kwRaw = data.optString("keyword", "").trim();
+        final String keyword = kwRaw.isEmpty() ? "周杰伦" : kwRaw;
+        JSONArray req = data.optJSONArray("platforms");
+        final List<String> want = new ArrayList<>();
+        if (req != null && req.length() > 0) {
+            for (int i = 0; i < req.length(); i++) {
+                String p = req.optString(i, "");
+                if (!p.isEmpty()) want.add(p);
+            }
+        }
+        if (want.isEmpty()) {
+            want.add("kw"); want.add("tx"); want.add("kg"); want.add("mg"); want.add("wy");
+        }
+        final JSONObject[] out = new JSONObject[want.size()];
+        final CountDownLatch latch = new CountDownLatch(want.size());
+        ExecutorService ex = Executors.newFixedThreadPool(Math.min(5, Math.max(1, want.size())));
+        for (int i = 0; i < want.size(); i++) {
+            final int idx = i;
+            final String p = want.get(i);
+            JSONObject pending = new JSONObject();
+            try {
+                pending.put("platform", p);
+                pending.put("name", platformDisplayName(p));
+                pending.put("status", "fail");
+                pending.put("ms", 8000);
+                pending.put("count", 0);
+                pending.put("error", "检测超时");
+            } catch (Exception e) { /* ignore */ }
+            out[idx] = pending;
+            ex.execute(() -> {
+                JSONObject item = new JSONObject();
+                long t0 = System.currentTimeMillis();
+                String status = "fail", error = "";
+                int count = 0;
+                try {
+                    JSONArray list;
+                    if ("wy".equals(p)) list = OnlineApi.neteaseSearch(keyword, 3, 0);
+                    else if ("kw".equals(p)) list = OnlineApi.kuwoSearch(keyword, 3, 1);
+                    else if ("tx".equals(p)) list = OnlineApi.qqSearch(keyword, 3, 1);
+                    else if ("kg".equals(p)) list = OnlineApi.kugouSearch(keyword, 3, 1);
+                    else if ("mg".equals(p)) list = OnlineApi.miguSearch(keyword, 3, 1);
+                    else throw new IllegalArgumentException("不支持的平台");
+                    count = list == null ? 0 : list.length();
+                    if (count > 0) status = (System.currentTimeMillis() - t0) > 3000 ? "slow" : "ok";
+                    else error = "无检索结果";
+                } catch (Throwable t) {
+                    error = friendlyError(t);
+                }
+                long ms = System.currentTimeMillis() - t0;
+                try {
+                    item.put("platform", p);
+                    item.put("name", platformDisplayName(p));
+                    item.put("status", status);
+                    item.put("ms", ms);
+                    item.put("count", count);
+                    item.put("error", error);
+                } catch (Exception e) { /* ignore */ }
+                out[idx] = item;
+                latch.countDown();
+            });
+        }
+        try { latch.await(8, TimeUnit.SECONDS); } catch (InterruptedException ignored) { /* ignore */ }
+        ex.shutdownNow();
+        JSONArray items = new JSONArray();
+        for (JSONObject it : out) if (it != null) items.put(it);
+        JSONObject o = ok();
+        try {
+            o.put("items", items);
+            o.put("keyword", keyword);
+            o.put("checkedAt", System.currentTimeMillis());
+        } catch (Exception e) { /* ignore */ }
+        return o;
+    }
+
+    private static int parseVerPart(String s) {
+        try { return Integer.parseInt(s.replaceAll("[^0-9].*$", "")); } catch (Exception e) { return 0; }
+    }
+
+    private static int compareVersion(String a, String b) {
+        String[] x = String.valueOf(a == null ? "" : a).replaceFirst("^[vV]", "").split("[.\\-+]");
+        String[] y = String.valueOf(b == null ? "" : b).replaceFirst("^[vV]", "").split("[.\\-+]");
+        int n = Math.max(x.length, y.length);
+        for (int i = 0; i < n; i++) {
+            int xv = i < x.length ? parseVerPart(x[i]) : 0;
+            int yv = i < y.length ? parseVerPart(y[i]) : 0;
+            if (xv != yv) return xv > yv ? 1 : -1;
+        }
+        return 0;
+    }
+
+    private Object appCheckUpdate() {
+        String current = VERSION;
+        JSONObject o = new JSONObject();
+        HttpURLConnection conn = null;
+        try {
+            URL u = new URL(UPDATE_API_URL);
+            conn = (HttpURLConnection) u.openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(12000);
+            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            conn.setRequestProperty("User-Agent", "EchoMusic");
+            int code = conn.getResponseCode();
+            if (code != 200) throw new IOException("GitHub 返回 HTTP " + code);
+            InputStream in = conn.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            in.close();
+            JSONObject data = new JSONObject(new String(bos.toByteArray(), StandardCharsets.UTF_8));
+            String tag = data.optString("tag_name", data.optString("name", "")).trim();
+            String latest = tag.replaceFirst("^[vV]", "");
+            if (latest.isEmpty()) latest = current;
+            JSONArray assets = data.optJSONArray("assets");
+            String assetName = "";
+            String downloadUrl = "";
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.optJSONObject(i);
+                    if (a == null) continue;
+                    String nm = a.optString("name", "");
+                    if (nm.toLowerCase(Locale.ROOT).endsWith(".apk")) {
+                        assetName = nm;
+                        downloadUrl = a.optString("browser_download_url", "");
+                        break;
+                    }
+                }
+            }
+            String htmlUrl = data.optString("html_url", RELEASE_PAGE_URL);
+            if (downloadUrl.isEmpty()) downloadUrl = htmlUrl;
+            String notes = data.optString("body", "");
+            if (notes.length() > 1200) notes = notes.substring(0, 1200);
+            o.put("ok", true);
+            o.put("current", current);
+            o.put("latest", latest);
+            o.put("hasUpdate", compareVersion(latest, current) > 0);
+            o.put("htmlUrl", htmlUrl);
+            o.put("downloadUrl", downloadUrl);
+            o.put("assetName", assetName);
+            o.put("notes", notes);
+            o.put("publishedAt", data.optString("published_at", ""));
+        } catch (Throwable t) {
+            try {
+                o = fail(t.getMessage() == null ? "网络不可用" : t.getMessage());
+                o.put("current", current);
+                o.put("htmlUrl", RELEASE_PAGE_URL);
+                o.put("downloadUrl", RELEASE_PAGE_URL);
+            } catch (Exception e) { /* ignore */ }
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return o;
+    }
+
+    private Object appOpenExternal(JSONObject data) {
+        String url = data.optString("url", "");
+        if (url.isEmpty()) return fail("缺少链接地址");
+        if (!(url.startsWith("http://") || url.startsWith("https://"))) return fail("仅支持打开 http/https 链接");
+        try {
+            final Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.runOnUiThread(() -> {
+                try { act.startActivity(intent); } catch (Throwable t) { /* ignore */ }
+            });
+            return ok();
+        } catch (Throwable t) {
+            return fail(friendlyError(t));
+        }
     }
 
     /* ------------------------------ 内置示例源 + 音源列表 ------------------------------ */

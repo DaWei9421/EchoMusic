@@ -681,6 +681,131 @@
     loadReco(false);
   };
 
+  /* ============ 歌手聚合 / 音源状态工具 ============ */
+  function splitArtists(s) {
+    return String(s || '').split(/[\/、,，&;；]/).map(x => x.trim()).filter(Boolean);
+  }
+  function normArtist(s) {
+    return String(s || '').toLowerCase().replace(/[\s\-_·'’"“”()（）\[\]【】]/g, '');
+  }
+  function searchNameKey(t) {
+    const name = String((t && t.name) || '').toLowerCase().replace(/[\s\-_·'’"“”()（）\[\]【】]/g, '');
+    const artist = String((t && t.artist) || '').split(/[\/、,，&]/)[0].toLowerCase().replace(/[\s\-_·'’"“”]/g, '');
+    return name + '|' + artist;
+  }
+  function artistMatchesTrack(t, targetNorm) {
+    if (!targetNorm) return false;
+    const tokens = splitArtists(t && t.artist).map(normArtist);
+    if (tokens.some(a => a === targetNorm || a.includes(targetNorm))) return true;
+    return normArtist(t && t.artist).includes(targetNorm);
+  }
+  /** 从搜索结果里找出与关键词对应的歌手（直接匹配歌手名，或该歌手占结果显著比例） */
+  function findSearchArtist(list, q) {
+    const qNorm = normArtist(q);
+    if (!list || !list.length || !qNorm) return null;
+    const map = new Map();
+    list.forEach(t => {
+      const seen = new Set();
+      splitArtists(t && t.artist).forEach(name => {
+        const n = normArtist(name);
+        if (!n || seen.has(n)) return;
+        seen.add(n);
+        const rec = map.get(n) || { name: name, norm: n, count: 0 };
+        rec.count++;
+        map.set(n, rec);
+      });
+    });
+    let direct = null;
+    map.forEach(rec => {
+      if (rec.norm === qNorm || rec.norm.includes(qNorm) || qNorm.includes(rec.norm)) {
+        if (rec.norm === qNorm) { direct = rec; return; }
+        if (!direct || rec.count > direct.count) direct = rec;
+      }
+    });
+    if (direct && direct.count >= 2) return direct;
+    let top = null;
+    map.forEach(rec => { if (!top || rec.count > top.count) top = rec; });
+    if (top && top.count >= 3 && top.count / list.length >= 0.35) {
+      if (!direct || top.count > direct.count) return top;
+    }
+    return direct && direct.count >= 2 ? direct : null;
+  }
+  function artistCardHtml(rec) {
+    if (!rec) return '';
+    const cover = U.coverArt('artist-' + rec.norm, rec.name);
+    return '<button class="artist-card" type="button" data-artist-go="' + esc(rec.name) + '">' +
+      '<img class="artist-avatar" src="' + cover + '" alt="' + esc(rec.name) + '">' +
+      '<div class="artist-card-info">' +
+        '<div class="artist-card-kicker">' + icon('music') + '歌手聚合</div>' +
+        '<div class="artist-card-name">' + esc(rec.name) + '</div>' +
+        '<div class="artist-card-sub">本页匹配到 ' + rec.count + ' 首歌曲 · 点击进入歌手页查看全部</div>' +
+      '</div>' +
+      '<span class="artist-card-go">' + icon('right') + '</span>' +
+    '</button>';
+  }
+  function healthTimeText(ts) {
+    if (!ts) return '未检测';
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, '0');
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function nextMore(res, platformId, rawLen) {
+    if (!rawLen) return false;
+    const minSize = platformId === 'mg' ? 20 : (platformId === 'kg' ? 30 : 50);
+    if (res.hasMore === undefined) return rawLen >= minSize;
+    return !!res.hasMore;
+  }
+  function searchSrcLabel(res, basePlat) {
+    if (res.mode === 'source') {
+      const rec = (V.sourcesCache || []).find(r => r.id === res.sourceId);
+      return '音源：' + (rec ? rec.name : (res.sourceId || '自定义源'));
+    }
+    if (res.mode === 'online' || res.mode === 'search' || !res.mode) {
+      const disp = res.fallback || basePlat;
+      const rec = (V.sourcesCache || []).find(r => r.enabled && r.platforms && r.platforms[disp]);
+      return '来源：内置在线检索（' + (U.srcName(disp) || disp) + '接口）' + (disp !== 'wy' && rec ? ' · 播放解析：' + rec.name : '');
+    }
+    return '—';
+  }
+  function healthStripHtml(platforms, currentId) {
+    return '<div class="src-health-strip" id="search-health">' +
+      '<div class="src-health-chips">' + V.healthChipsHtml(platforms, currentId, {}) + '</div>' +
+      '<div class="src-health-strip-right">' +
+        '<span class="src-health-time">最近检测 ' + healthTimeText(V.sourceHealth.at) + '</span>' +
+        '<button class="src-health-refresh" type="button" data-health-refresh="1" title="重新检测各音源状态">' + icon('refresh') + '刷新</button>' +
+      '</div>' +
+    '</div>';
+  }
+  function refreshHealthStrip(el, platforms, getCur) {
+    const strip = el.querySelector('#search-health');
+    if (!strip) return;
+    const chips = strip.querySelector('.src-health-chips');
+    if (chips) chips.innerHTML = V.healthChipsHtml(platforms, getCur(), {});
+    const time = strip.querySelector('.src-health-time');
+    if (time) time.textContent = '最近检测 ' + healthTimeText(V.sourceHealth.at);
+  }
+  function wireHealthStrip(el, platforms, getCur, onRefresh) {
+    const strip = el.querySelector('#search-health');
+    if (!strip) return;
+    strip.addEventListener('click', async e => {
+      const refreshBtn = e.target.closest('[data-health-refresh]');
+      if (refreshBtn) {
+        if (refreshBtn.disabled) return;
+        refreshBtn.disabled = true;
+        await V.checkSourceHealth(true);
+        refreshHealthStrip(el, platforms, getCur);
+        refreshBtn.disabled = false;
+        if (onRefresh) onRefresh();
+        return;
+      }
+      const chip = e.target.closest('.src-health-chip[data-platform]');
+      if (chip) {
+        const id = chip.dataset.platform;
+        if (id && id !== getCur()) E.app.navigate({ name: 'search', params: { q: (V.search && V.search.q) || '', platform: id } });
+      }
+    });
+  }
+
   /* ============ 搜索页 ============ */
   function wireSearchShell(el, platform) {
     const tabs = el.querySelector('#search-tabs');
@@ -702,11 +827,16 @@
     if (!platforms.some(p => p.id === platform)) platform = 'wy';
     V.search = { q, platform };
     if (S.settings.searchPlatform !== platform) { S.settings.searchPlatform = platform; St.save(); }
+    const dispName = id => {
+      const p = platforms.find(x => x.id === id);
+      return p ? p.name : (U.srcName(id) || id);
+    };
 
     const head = '<div class="page-head"><div><h1 class="page-title">搜索</h1><p class="page-sub">在顶部搜索框输入关键词后按回车；各平台使用内置公开检索接口，播放链接由已启用的自定义音源解析</p></div></div>';
     const tabsHtml = '<div class="search-tabs" id="search-tabs">' + platforms.map(p =>
       '<button class="search-tab' + (p.id === platform ? ' active' : '') + '" data-platform="' + esc(p.id) + '">' + icon(p.id === 'demo' ? 'spark' : 'globe') + esc(p.name) + '</button>'
     ).join('') + '</div>';
+    const healthBar = platform === 'demo' ? '' : healthStripHtml(platforms, platform);
 
     if (!q) {
       if (platform === 'demo') {
@@ -717,11 +847,13 @@
           (demo.length ? V.trackTableHtml(demo, {}) : V.emptyHtml('music', '示例音源暂无歌曲', '')) + '</div>';
       } else {
         const suggestions = ['凌晨三点的城市', '纸飞机飞过夏天', '潮汐来信', '雨夜便利店', '周杰伦 晴天', '海阔天空', '夜曲'];
-        el.innerHTML = '<div class="view-inner">' + head + tabsHtml +
+        el.innerHTML = '<div class="view-inner">' + head + tabsHtml + healthBar +
           V.emptyHtml('search', '输入歌名、歌手或专辑开始搜索', '在顶部搜索框输入关键词后按回车；也可以点击下方推荐词快速搜索') +
           '<div class="search-suggest"><div class="section-title" style="font-size:15px">' + icon('spark') + '试试搜索</div><div class="suggest-chips">' +
           suggestions.map(s => '<button class="suggest-chip" data-q="' + esc(s) + '">' + icon('search') + esc(s) + '</button>').join('') +
           '</div></div></div>';
+        wireHealthStrip(el, platforms, () => platform);
+        V.checkSourceHealth(false).then(() => { if (my === V.token) refreshHealthStrip(el, platforms, () => platform); });
       }
       wireSearchShell(el, platform);
       const chips = el.querySelector('.suggest-chips');
@@ -734,7 +866,7 @@
       return;
     }
 
-    el.innerHTML = '<div class="view-inner">' + head + tabsHtml +
+    el.innerHTML = '<div class="view-inner">' + head + tabsHtml + healthBar +
       '<div class="search-meta" id="search-meta">' + icon('search') + '正在搜索「' + esc(q) + '」…</div>' +
       '<div id="search-body"><div class="loading-box"><div class="spinner"></div><span>正在搜索…</span></div></div></div>';
     wireSearchShell(el, platform);
@@ -744,28 +876,19 @@
     if (!metaEl || !bodyEl) return;
 
     const PAGE_SIZE = 50;
-    const state = { list: [], page: 0, seen: new Set(), seenNames: new Set(), hasMore: true, loading: false, sourceId: '', srcLabel: '—', reqPlatform: platform };
+    const state = { list: [], page: 0, seen: new Set(), seenNames: new Set(), hasMore: true, loading: false, sourceId: '', srcLabel: '—', reqPlatform: platform, switchNote: '' };
+    const tried = new Set([platform]);
 
-    function searchNameKey(t) {
-      const name = String((t && t.name) || '').toLowerCase().replace(/[\s\-_·'’"“”()（）\[\]【】]/g, '');
-      const artist = String((t && t.artist) || '').split(/[\/、,，&]/)[0].toLowerCase().replace(/[\s\-_·'’"“”]/g, '');
-      return name + '|' + artist;
-    }
+    wireHealthStrip(el, platforms, () => state.reqPlatform);
+    V.checkSourceHealth(false).then(() => { if (my === V.token) refreshHealthStrip(el, platforms, () => state.reqPlatform); });
 
-    function searchSrcLabel(res) {
-      if (res.mode === 'source') {
-        const rec = (V.sourcesCache || []).find(r => r.id === res.sourceId);
-        return '音源：' + (rec ? rec.name : (res.sourceId || '自定义源'));
+    bodyEl.addEventListener('click', e => {
+      const go = e.target.closest('[data-artist-go]');
+      if (go) {
+        const nm = go.dataset.artistGo;
+        if (nm) E.app.navigate({ name: 'artist', params: { name: nm, platform: state.reqPlatform || platform } });
       }
-      if (res.mode === 'online' || res.mode === 'search') {
-        const disp = res.fallback || platform;
-        const rec = (V.sourcesCache || []).find(r => r.enabled && r.platforms && r.platforms[disp]);
-        let label = '来源：内置在线检索（' + (U.srcName(disp) || disp) + '接口）' + (disp !== 'wy' && rec ? ' · 播放解析：' + rec.name : '');
-        if (res.fallback) label += ' · ' + (U.srcName(platform) || platform) + '无结果，已回退' + (U.srcName(res.fallback) || res.fallback);
-        return label;
-      }
-      return '—';
-    }
+    });
 
     function renderSearchError(err) {
       metaEl.innerHTML = icon('warn') + '搜索未成功';
@@ -783,12 +906,15 @@
     function renderSearch() {
       const list = state.list;
       metaEl.innerHTML = icon('search') + '关键词「' + esc(q) + '」· ' +
-        (state.hasMore ? '已加载 ' + list.length + ' 首' : '共 ' + list.length + ' 首') + ' · ' + esc(state.srcLabel);
+        (state.hasMore ? '已加载 ' + list.length + ' 首' : '共 ' + list.length + ' 首') + ' · ' + esc(state.srcLabel) +
+        (state.switchNote ? ' · <span class="search-switch-note">' + icon('spark') + esc(state.switchNote) + '</span>' : '');
       if (!list.length) {
         bodyEl.innerHTML = V.emptyHtml('search', '没有找到「' + q + '」相关的歌曲', '换个关键词试试，或切换其他平台 / 音源');
         return;
       }
-      bodyEl.innerHTML = '<div class="list-actions" style="margin-bottom:12px">' + V.listActionsHtml(list, {}) + '</div>' +
+      const rec = findSearchArtist(list, q);
+      bodyEl.innerHTML = artistCardHtml(rec) +
+        '<div class="list-actions" id="search-actions" style="margin-bottom:12px">' + V.listActionsHtml(list, {}) + '</div>' +
         V.trackTableHtml(list, {}) +
         '<div class="search-more" style="display:flex;justify-content:center;align-items:center;padding:18px 0 8px">' +
           (state.hasMore
@@ -796,10 +922,68 @@
               icon(state.loading ? 'refresh' : 'down') + (state.loading ? '正在加载更多…' : '加载更多') + '</button>'
             : '<span style="color:var(--text-3);font-size:13px">已经到底了，共 ' + list.length + ' 首</span>') +
         '</div>';
-      V.wireListActions(bodyEl, list, {});
+      const actionsEl = bodyEl.querySelector('#search-actions');
+      if (actionsEl) V.wireListActions(actionsEl, list, {});
       V.wireTrackTable(bodyEl.querySelector('.track-table'), list, {});
       const moreBtn = bodyEl.querySelector('#se-more-btn');
       if (moreBtn) moreBtn.addEventListener('click', () => loadSearchPage(false));
+    }
+
+    async function invokeSearch(platformId, page) {
+      const payload = { platform: platformId, keyword: q, limit: PAGE_SIZE, page };
+      if (state.sourceId) payload.preferSourceId = state.sourceId;
+      if (state.seen.size) payload.excludeKeys = Array.from(state.seen).slice(0, 1500);
+      try {
+        const res = await window.echoAPI.invoke('sources:search', payload);
+        return res || { ok: false, error: '搜索失败，请稍后重试', list: [] };
+      } catch (e) {
+        return { ok: false, error: (e && e.message) || String(e), list: [] };
+      }
+    }
+
+    function applyResult(res, basePlat) {
+      const raw = res.list || [];
+      let added = 0;
+      raw.forEach(t => {
+        if (!t || !t.key || state.seen.has(t.key)) return;
+        const nk = searchNameKey(t);
+        if (nk && state.seenNames.has(nk)) return;
+        state.seen.add(t.key);
+        if (nk) state.seenNames.add(nk);
+        state.list.push(t);
+        added++;
+      });
+      if (res.sourceId) state.sourceId = res.sourceId;
+      if (res.fallback && res.fallback !== state.reqPlatform) state.reqPlatform = res.fallback;
+      state.srcLabel = searchSrcLabel(res, basePlat);
+      state.hasMore = nextMore(res, state.reqPlatform, raw.length);
+      return added;
+    }
+
+    async function tryFallback(reason) {
+      if (!V.autoSwitchOn()) return null;
+      const order = await V.healthFallbackOrder(Array.from(tried));
+      for (const pid of order) {
+        if (tried.has(pid)) continue;
+        tried.add(pid);
+        const res = await invokeSearch(pid, 1);
+        if (my !== V.token) return { cancelled: true };
+        if (res && res.ok && Array.isArray(res.list) && res.list.length) {
+          state.list.length = 0;
+          state.seen.clear();
+          state.seenNames.clear();
+          state.sourceId = '';
+          state.page = 0;
+          state.hasMore = true;
+          state.reqPlatform = res.fallback || pid;
+          applyResult(res, pid);
+          state.page = 1;
+          state.switchNote = '已自动切换到 ' + dispName(pid);
+          U.toast(reason + '，已自动切换到 ' + dispName(pid), 'info', 2800);
+          return { platform: pid, res };
+        }
+      }
+      return null;
     }
 
     async function loadSearchPage(first) {
@@ -809,48 +993,282 @@
       let rounds = 0;
       while (rounds < 3) {
         const page = state.page + 1;
-        const payload = { platform: state.reqPlatform, keyword: q, limit: PAGE_SIZE, page };
-        if (state.sourceId) payload.preferSourceId = state.sourceId;
-        if (state.seen.size) payload.excludeKeys = Array.from(state.seen).slice(0, 1500);
-        let res;
-        try {
-          res = await window.echoAPI.invoke('sources:search', payload);
-        } catch (e) {
-          res = { ok: false, error: (e && e.message) || String(e), list: [] };
-        }
+        const basePlat = state.reqPlatform;
+        const res = await invokeSearch(basePlat, page);
         if (my !== V.token) { state.loading = false; return; }
-        if (!res || !res.ok) {
+        if (!res.ok) {
+          if (first) {
+            const sw = await tryFallback('原平台不可用');
+            if (my !== V.token) { state.loading = false; return; }
+            if (sw) break;
+            state.loading = false;
+            renderSearchError(res.error || '搜索失败，请稍后重试');
+            return;
+          }
           state.loading = false;
-          if (first) { renderSearchError((res && res.error) || '搜索失败，请稍后重试'); return; }
-          U.toast((res && res.error) || '加载更多失败，请稍后重试', 'error');
+          U.toast(res.error || '加载更多失败，请稍后重试', 'error');
           renderSearch();
           return;
         }
-        const raw = res.list || [];
-        let added = 0;
-        raw.forEach(t => {
-          if (!t || !t.key || state.seen.has(t.key)) return;
-          const nk = searchNameKey(t);
-          if (nk && state.seenNames.has(nk)) return;
-          state.seen.add(t.key);
-          if (nk) state.seenNames.add(nk);
-          state.list.push(t);
-          added++;
-        });
+        let added = applyResult(res, basePlat);
         state.page = page;
-        if (res.sourceId) state.sourceId = res.sourceId;
-        if (res.fallback) state.reqPlatform = res.fallback;
-        state.srcLabel = searchSrcLabel(res);
-        const moreFlag = res.hasMore === undefined ? raw.length >= PAGE_SIZE : !!res.hasMore;
-        state.hasMore = moreFlag && raw.length > 0;
+
+        if (first && !state.list.length) {
+          const sw = await tryFallback('「' + dispName(platform) + '」无结果');
+          if (my !== V.token) { state.loading = false; return; }
+          if (sw) break;
+          state.hasMore = false;
+          break;
+        }
+
+        if (res.fallback && basePlat !== res.fallback) {
+          const note = '已自动切换到 ' + dispName(res.fallback);
+          if (state.switchNote !== note) {
+            state.switchNote = note;
+            U.toast((U.srcName(basePlat) || basePlat) + '无结果，已自动切换到 ' + dispName(res.fallback), 'info', 2600);
+          }
+        }
+
         if (added || !state.hasMore) break;
         rounds++;
       }
       state.loading = false;
-      renderSearch();
+      if (my === V.token) renderSearch();
     }
 
     await loadSearchPage(true);
+  };
+
+  /* ============ 歌手聚合页 ============ */
+  V.pages.artist = async function (el, params, my) {
+    const name = String(params.name || '').trim();
+    let platform = params.platform || S.settings.searchPlatform || 'wy';
+    const platforms = await V.getPlatforms();
+    if (my !== V.token) return;
+    if (!platforms.some(p => p.id === platform)) platform = 'wy';
+    if (!name) {
+      el.innerHTML = '<div class="view-inner">' + V.emptyHtml('warn', '缺少歌手名', '请从搜索结果或歌曲列表中点击歌手名进入') + '</div>';
+      return;
+    }
+    const targetNorm = normArtist(name);
+    const dispName = id => {
+      const p = platforms.find(x => x.id === id);
+      return p ? p.name : (U.srcName(id) || id);
+    };
+    const tabsHtml = '<div class="search-tabs" id="artist-tabs">' + platforms.map(p =>
+      '<button class="search-tab' + (p.id === platform ? ' active' : '') + '" data-platform="' + esc(p.id) + '">' + icon(p.id === 'demo' ? 'spark' : 'globe') + esc(p.name) + '</button>'
+    ).join('') + '</div>';
+    const healthBar = platform === 'demo' ? '' : healthStripHtml(platforms, platform);
+    const cover = U.coverArt('artist-' + targetNorm, name);
+
+    el.innerHTML = '<div class="view-inner">' +
+      '<div class="page-head"><div><h1 class="page-title">歌手</h1><p class="page-sub">聚合该歌手的歌曲，支持播放全部 / 随机播放，并可继续加载更多</p></div>' +
+      '<button class="btn sm ghost" type="button" data-artist-back="1">' + icon('back') + '返回</button></div>' +
+      tabsHtml + healthBar +
+      '<div class="artist-hero">' +
+        '<img class="artist-hero-avatar" src="' + cover + '" alt="' + esc(name) + '">' +
+        '<div class="artist-hero-info">' +
+          '<div class="artist-card-kicker">' + icon('music') + '歌手聚合</div>' +
+          '<div class="artist-hero-name">' + esc(name) + '</div>' +
+          '<div class="artist-hero-meta" id="artist-meta">正在搜索「' + esc(name) + '」相关歌曲…</div>' +
+          '<div class="list-actions artist-hero-actions" id="artist-actions" style="display:none"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="artist-body"><div class="loading-box"><div class="spinner"></div><span>正在加载歌手歌曲…</span></div></div>' +
+    '</div>';
+
+    const metaEl = el.querySelector('#artist-meta');
+    const bodyEl = el.querySelector('#artist-body');
+    const actionsEl = el.querySelector('#artist-actions');
+    if (!metaEl || !bodyEl || !actionsEl) return;
+
+    const PAGE_SIZE = 50;
+    const MAX_PAGES_PER_ROUND = 6;
+    const state = { list: [], seen: new Set(), seenNames: new Set(), page: 0, hasMore: true, loading: false, sourceId: '', srcLabel: '—', reqPlatform: platform, switchNote: '' };
+    const tried = new Set([platform]);
+
+    const tabs = el.querySelector('#artist-tabs');
+    if (tabs) tabs.addEventListener('click', e => {
+      const tab = e.target.closest('.search-tab');
+      if (!tab) return;
+      const np = tab.dataset.platform;
+      if (np === platform) return;
+      E.app.navigate({ name: 'artist', params: { name: name, platform: np } });
+    });
+    const backBtn = el.querySelector('[data-artist-back]');
+    if (backBtn) backBtn.addEventListener('click', () => E.app.back());
+    wireHealthStrip(el, platforms, () => state.reqPlatform);
+    V.checkSourceHealth(false).then(() => { if (my === V.token) refreshHealthStrip(el, platforms, () => state.reqPlatform); });
+    V.wireListActions(actionsEl, state.list, {});
+
+    function renderArtistError(err) {
+      metaEl.innerHTML = icon('warn') + '加载未成功';
+      actionsEl.style.display = 'none';
+      bodyEl.innerHTML = '<div class="search-error">' + icon('warn') + '<div><strong>无法加载歌手歌曲</strong>' + esc(err) +
+        '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="btn sm primary" id="artist-retry" type="button">' + icon('refresh') + '重试</button>' +
+          '<button class="btn sm ghost" id="artist-go-sources" type="button">' + icon('plug') + '前往自定义源</button>' +
+          '<button class="btn sm ghost" id="artist-switch-demo" type="button">' + icon('spark') + '改用示例音源</button>' +
+        '</div></div></div>';
+      const b0 = bodyEl.querySelector('#artist-retry');
+      if (b0) b0.addEventListener('click', () => loadArtist(true));
+      const b1 = bodyEl.querySelector('#artist-go-sources');
+      if (b1) b1.addEventListener('click', () => E.app.navigate({ name: 'sources' }));
+      const b2 = bodyEl.querySelector('#artist-switch-demo');
+      if (b2) b2.addEventListener('click', () => E.app.navigate({ name: 'artist', params: { name: name, platform: 'demo' } }));
+    }
+
+    function bindMore() {
+      const b = bodyEl.querySelector('#artist-more-btn');
+      if (b) b.addEventListener('click', () => loadArtist(false));
+    }
+
+    function renderArtist() {
+      const list = state.list;
+      metaEl.innerHTML = '歌手「' + esc(name) + '」· ' + (state.hasMore ? '已加载 ' : '共 ') + list.length + ' 首 · ' + esc(state.srcLabel) +
+        (state.switchNote ? ' · <span class="search-switch-note">' + icon('spark') + esc(state.switchNote) + '</span>' : '');
+      if (list.length) {
+        actionsEl.style.display = '';
+        actionsEl.innerHTML = V.listActionsHtml(list, {});
+        bodyEl.innerHTML = V.trackTableHtml(list, {}) +
+          '<div class="search-more" style="display:flex;justify-content:center;align-items:center;padding:18px 0 8px">' +
+            (state.hasMore
+              ? '<button class="btn ghost" id="artist-more-btn" type="button"' + (state.loading ? ' disabled' : '') + '>' +
+                icon(state.loading ? 'refresh' : 'down') + (state.loading ? '正在加载更多…' : '加载更多歌手歌曲') + '</button>'
+              : '<span style="color:var(--text-3);font-size:13px">已加载该歌手 ' + list.length + ' 首歌曲</span>') +
+          '</div>';
+        V.wireTrackTable(bodyEl.querySelector('.track-table'), list, {});
+      } else {
+        actionsEl.style.display = 'none';
+        actionsEl.innerHTML = '';
+        bodyEl.innerHTML = V.emptyHtml('search', '没有找到「' + name + '」的相关歌曲', '可以切换上方其他平台，或继续加载更多搜索结果') +
+          (state.hasMore
+            ? '<div style="display:flex;justify-content:center;padding:8px 0 18px"><button class="btn ghost" id="artist-more-btn" type="button"' + (state.loading ? ' disabled' : '') + '>' +
+              icon(state.loading ? 'refresh' : 'down') + (state.loading ? '正在加载…' : '继续加载搜索页') + '</button></div>'
+            : '');
+      }
+      bindMore();
+    }
+
+    async function fetchPage(plat, page, preferSourceId) {
+      const payload = { platform: plat, keyword: name, limit: PAGE_SIZE, page };
+      if (preferSourceId) payload.preferSourceId = preferSourceId;
+      try {
+        const res = await window.echoAPI.invoke('sources:search', payload);
+        return res || { ok: false, error: '搜索失败，请稍后重试', list: [] };
+      } catch (e) {
+        return { ok: false, error: (e && e.message) || String(e), list: [] };
+      }
+    }
+
+    function collect(raw) {
+      let added = 0;
+      (raw || []).forEach(t => {
+        if (!t || !t.key) return;
+        if (!artistMatchesTrack(t, targetNorm)) return;
+        if (state.seen.has(t.key)) return;
+        const nk = searchNameKey(t);
+        if (nk && state.seenNames.has(nk)) return;
+        state.seen.add(t.key);
+        if (nk) state.seenNames.add(nk);
+        state.list.push(t);
+        added++;
+      });
+      return added;
+    }
+
+    async function tryFallback(reason) {
+      if (!V.autoSwitchOn()) return null;
+      const order = await V.healthFallbackOrder(Array.from(tried));
+      for (const pid of order) {
+        if (tried.has(pid)) continue;
+        tried.add(pid);
+        const res = await fetchPage(pid, 1, '');
+        if (my !== V.token) return { cancelled: true };
+        if (!res || !res.ok || !Array.isArray(res.list) || !res.list.length) continue;
+        state.list.length = 0;
+        state.seen.clear();
+        state.seenNames.clear();
+        state.sourceId = res.sourceId || '';
+        state.page = 0;
+        state.hasMore = true;
+        state.reqPlatform = res.fallback || pid;
+        const added = collect(res.list);
+        state.page = 1;
+        state.srcLabel = searchSrcLabel(res, pid);
+        state.hasMore = nextMore(res, state.reqPlatform, res.list.length);
+        if (!added) {
+          state.list.length = 0;
+          state.seen.clear();
+          state.seenNames.clear();
+          state.page = 0;
+          state.hasMore = true;
+          continue;
+        }
+        state.switchNote = '已自动切换到 ' + dispName(pid);
+        U.toast(reason + '，已自动切换到 ' + dispName(pid), 'info', 2800);
+        return { platform: pid, res: res };
+      }
+      return null;
+    }
+
+    async function loadArtist(first) {
+      if (state.loading) return;
+      state.loading = true;
+      if (!first) renderArtist();
+      const startCount = state.list.length;
+      let pages = 0;
+      let hardError = '';
+      while (pages < MAX_PAGES_PER_ROUND && state.hasMore) {
+        const page = state.page + 1;
+        const basePlat = state.reqPlatform;
+        const res = await fetchPage(basePlat, page, state.sourceId);
+        if (my !== V.token) { state.loading = false; return; }
+        if (!res || !res.ok) {
+          if (first && !state.list.length) {
+            const sw = await tryFallback('原平台不可用');
+            if (my !== V.token) { state.loading = false; return; }
+            if (sw) break;
+            hardError = (res && res.error) || '加载歌手歌曲失败';
+            break;
+          }
+          U.toast((res && res.error) || '加载更多失败，请稍后重试', 'error');
+          break;
+        }
+        const raw = res.list || [];
+        state.page = page;
+        if (res.sourceId) state.sourceId = res.sourceId;
+        if (res.fallback && res.fallback !== state.reqPlatform) state.reqPlatform = res.fallback;
+        state.srcLabel = searchSrcLabel(res, basePlat);
+        state.hasMore = nextMore(res, state.reqPlatform, raw.length);
+        collect(raw);
+        pages++;
+        if (res.fallback && basePlat !== res.fallback) {
+          const note = '已自动切换到 ' + dispName(res.fallback);
+          if (state.switchNote !== note) {
+            state.switchNote = note;
+            U.toast((U.srcName(basePlat) || basePlat) + '无结果，已自动切换到 ' + dispName(res.fallback), 'info', 2600);
+          }
+        }
+        if (state.list.length - startCount >= 40) break;
+        if (!state.hasMore) break;
+      }
+
+      if (first && !state.list.length && !hardError) {
+        const sw = await tryFallback('「' + dispName(platform) + '」未找到该歌手歌曲');
+        if (my !== V.token) { state.loading = false; return; }
+        if (!sw && state.hasMore) {
+          // 没找到匹配但平台仍有更多页：允许点击“继续加载”
+        }
+      }
+
+      state.loading = false;
+      if (my !== V.token) return;
+      if (hardError) renderArtistError(hardError);
+      else renderArtist();
+    }
+
+    await loadArtist(true);
   };
 
   /* ============ 我喜欢的音乐 ============ */

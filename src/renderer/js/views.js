@@ -44,6 +44,80 @@
     return V.sourcesCache;
   };
 
+  /* ---------- 音源健康状态（桌面 main.js / 安卓 EchoBridge 共用 sources:health） ---------- */
+  V.updateInfo = null;
+  V.sourceHealth = { at: 0, items: null, loading: null };
+  V.HEALTH_TTL = 5 * 60 * 1000;
+  V.healthLabel = function (status) {
+    return status === 'ok' ? '可用' : status === 'slow' ? '较慢' : status === 'fail' ? '失效' : '未检测';
+  };
+  V.healthStatusClass = function (status) {
+    return status === 'ok' || status === 'slow' || status === 'fail' ? status : 'unknown';
+  };
+  V.checkSourceHealth = function (force) {
+    const st = V.sourceHealth;
+    const now = Date.now();
+    if (!force && st.items && now - st.at < V.HEALTH_TTL) return Promise.resolve(st.items);
+    if (st.loading && !force) return st.loading;
+    const p = window.echoAPI.invoke('sources:health', {})
+      .then(res => {
+        if (res && res.ok && Array.isArray(res.items)) {
+          st.items = res.items;
+          st.at = res.checkedAt || Date.now();
+        }
+        st.loading = null;
+        return st.items || [];
+      })
+      .catch(() => { st.loading = null; return st.items || []; });
+    st.loading = p;
+    return p;
+  };
+  V.healthItem = function (platformId) {
+    const items = V.sourceHealth.items || [];
+    return items.find(x => x && x.platform === platformId) || null;
+  };
+  V.autoSwitchOn = function () { return S.settings.autoSwitchSource !== false; };
+  V.healthFallbackOrder = async function (exclude) {
+    exclude = exclude || [];
+    const platforms = await V.getPlatforms();
+    let items = V.sourceHealth.items || [];
+    if (!items.length) items = await V.checkSourceHealth(false);
+    const rank = { ok: 0, slow: 1, unknown: 2, fail: 3 };
+    const ids = platforms.map(p => p.id).filter(id => id !== 'demo' && id !== 'local' && exclude.indexOf(id) < 0);
+    ids.sort((a, b) => {
+      const ha = items.find(x => x && x.platform === a) || { status: 'unknown', ms: 9999 };
+      const hb = items.find(x => x && x.platform === b) || { status: 'unknown', ms: 9999 };
+      const ra = rank[ha.status] == null ? 2 : rank[ha.status];
+      const rb = rank[hb.status] == null ? 2 : rank[hb.status];
+      if (ra !== rb) return ra - rb;
+      return (Number(ha.ms) || 9999) - (Number(hb.ms) || 9999);
+    });
+    return ids;
+  };
+  V.healthChipsHtml = function (platforms, currentId, opts) {
+    opts = opts || {};
+    const parts = [];
+    (platforms || []).forEach(p => {
+      const id = typeof p === 'string' ? p : p.id;
+      const nm = typeof p === 'string' ? (U.srcName(id) || id) : (p.name || U.srcName(id) || id);
+      if (id === 'demo' || id === 'local') return;
+      const h = V.healthItem(id);
+      const status = h ? h.status : 'unknown';
+      const cls = V.healthStatusClass(status);
+      const ms = h && h.ms ? ' · ' + h.ms + 'ms' : '';
+      const title = nm + ' · ' + V.healthLabel(status) + ms + (h && h.error ? ' · ' + h.error : '');
+      parts.push('<span class="src-health-chip' + (id === currentId ? ' current' : '') + (opts.itemClass ? ' ' + opts.itemClass : '') + '" data-platform="' + esc(id) + '" title="' + esc(title) + '">' +
+        '<span class="src-health-dot ' + cls + '"></span>' + esc(nm) +
+        (opts.showState ? '<span class="src-health-state ' + cls + '">' + V.healthLabel(status) + (h && h.ms ? ' ' + h.ms + 'ms' : '') + '</span>' : '') +
+        '</span>');
+    });
+    return parts.join('');
+  };
+  function primaryArtist(s) {
+    return String(s || '').split(/[\/、,，&;；]/)[0].trim();
+  }
+  V.primaryArtist = primaryArtist;
+
   const BUILTIN_SEARCH_PLATFORMS = ['kw', 'kg', 'tx', 'mg'];
   V.getPlatforms = async function () {
     const list = await V.getSources();
@@ -274,7 +348,7 @@
           '<div class="tr-cover"><img src="' + esc(U.trackCover(t)) + '" alt="" draggable="false" loading="lazy" decoding="async"></div>' +
           '<div class="tr-title-wrap"><div class="tr-name" title="' + esc(t.name) + '">' + esc(t.name) + '</div><div class="tr-tags">' + tags + '</div></div>' +
         '</div>' +
-        '<div class="tr-artist" title="' + esc(t.artist) + '">' + esc(t.artist) + '</div>' +
+        '<div class="tr-artist" data-artist="' + esc(primaryArtist(t.artist)) + '" title="' + esc((t.artist || '') + ' · 点击查看歌手') + '">' + esc(t.artist) + '</div>' +
         '<div class="tr-album" title="' + esc(t.album || '') + '">' + esc(t.album || '—') + '</div>' +
         '<div class="tr-dur">' + (t.duration ? U.fmtTime(t.duration) : '--:--') + '</div>' +
         '<div class="tr-actions">' +
@@ -299,6 +373,14 @@
       const idx = Number(row.dataset.idx);
       const t = tracks[idx];
       if (!t) return;
+      const artEl = e.target.closest('.tr-artist');
+      if (artEl && opts.artistClick !== false) {
+        const artist = artEl.dataset.artist || primaryArtist(t.artist);
+        if (artist && artist !== '未知歌手') {
+          E.app.navigate({ name: 'artist', params: { name: artist } });
+          return;
+        }
+      }
       const btn = e.target.closest('[data-act]');
       if (btn) {
         const act = btn.dataset.act;

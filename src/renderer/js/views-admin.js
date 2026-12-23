@@ -10,6 +10,96 @@
     return q ? q.label + '（' + (id === 'flac' ? 'FLAC' : id.toUpperCase()) + '）' : id;
   }
 
+  /* ============ 应用更新 / 音源健康 共用 ============ */
+  const RELEASE_URL = 'https://github.com/DaWei9421/EchoMusic/releases/latest';
+  const SRC_HEALTH_ORDER = [
+    { id: 'wy', name: '网易云' }, { id: 'kw', name: '酷我' }, { id: 'kg', name: '酷狗' },
+    { id: 'tx', name: 'QQ音乐' }, { id: 'mg', name: '咪咕' },
+  ];
+
+  function fmtHealthTime(ts) {
+    if (!ts) return '未检测';
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, '0');
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  async function openExternalUrl(url) {
+    if (!url) return;
+    try {
+      const res = await window.echoAPI.invoke('app:openExternal', { url: url });
+      if (res && res.ok === false) U.toast('打开链接失败：' + (res.error || '未知错误'), 'error');
+    } catch (e) {
+      U.toast('打开链接失败：' + ((e && e.message) || String(e)), 'error');
+    }
+  }
+
+  function healthPanelHtml() {
+    const cur = S.settings.searchPlatform || 'wy';
+    const rows = SRC_HEALTH_ORDER.map(p => {
+      const h = V.healthItem(p.id);
+      const status = h ? h.status : 'unknown';
+      const cls = V.healthStatusClass(status);
+      const ms = h && h.ms ? h.ms + ' ms' : '—';
+      return '<button class="src-health-item' + (p.id === cur ? ' current' : '') + (cls === 'fail' ? ' fail' : '') + '" type="button" data-health-pick="' + p.id + '" title="点击设为优先搜索源">' +
+        '<span class="src-health-dot ' + cls + '"></span>' +
+        '<span class="src-health-name">' + esc(p.name) + '</span>' +
+        '<span class="src-health-state ' + cls + '">' + V.healthLabel(status) + '</span>' +
+        '<span class="src-health-ms">' + ms + '</span>' +
+        '<span class="src-health-cur">' + (p.id === cur ? icon('check') + '当前优先' : '') + '</span>' +
+      '</button>';
+    }).join('');
+    return '<div class="src-health-card" id="src-health-card">' +
+      '<div class="src-health-head">' +
+        '<div><div class="src-health-title">' + icon('globe') + '音源状态与自动换源</div>' +
+        '<div class="src-health-sub">实测各平台检索是否可用与耗时；当前优先搜索源：<strong>' + esc(U.srcName(cur) || cur) + '</strong> · 最近检测：' + esc(fmtHealthTime(V.sourceHealth.at)) + '</div></div>' +
+        '<div class="src-health-actions"><button class="btn sm ghost" type="button" data-health-refresh="1">' + icon('refresh') + '重新检测</button></div>' +
+      '</div>' +
+      '<div class="src-health-list">' + rows + '</div>' +
+      '<div class="src-health-foot">' +
+        '<label class="switch"><input type="checkbox" id="src-auto-switch"' + (V.autoSwitchOn() ? ' checked' : '') + '><span class="switch-ui"></span></label>' +
+        '<span>搜索失败或无结果时，自动切换到其他可用平台并提示</span>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function updateBlockHtml() {
+    const info = (E.app && E.app.info) || {};
+    const cur = info.version || '未知';
+    const u = V.updateInfo;
+    let body;
+    if (!u) {
+      body = '<div class="upd-line">当前版本 <strong>v' + esc(cur) + '</strong> · 点击右上角「检查更新」获取 GitHub Releases 最新版本</div>';
+    } else if (u.hasUpdate) {
+      body = '<div class="upd-line">当前版本 <strong>v' + esc(cur) + '</strong> → 最新版本 <strong class="upd-new">v' + esc(u.latest || '') + '</strong></div>' +
+        (u.notes ? '<div class="upd-notes">' + esc(String(u.notes).slice(0, 500)) + '</div>' : '') +
+        '<div class="upd-actions">' +
+          (u.downloadUrl ? '<button class="btn sm primary" type="button" data-set="download-update">' + icon('download') + (u.assetName ? '下载 ' + esc(u.assetName) : '下载安装包') + '</button>' : '') +
+          '<button class="btn sm ghost" type="button" data-set="open-release">' + icon('globe') + '前往 GitHub 发布页</button>' +
+        '</div>';
+    } else if (u.ok) {
+      body = '<div class="upd-line">当前版本 <strong>v' + esc(cur) + '</strong> · 已是最新版本' + (u.latest ? '（最新 v' + esc(u.latest) + '）' : '') + '</div>' +
+        '<div class="upd-actions"><button class="btn sm ghost" type="button" data-set="open-release">' + icon('globe') + '前往 GitHub 发布页</button></div>';
+    } else {
+      body = '<div class="upd-line">当前版本 <strong>v' + esc(cur) + '</strong> · 检查失败：' + esc(u.error || '无法访问 GitHub') + '</div>' +
+        '<div class="upd-actions"><button class="btn sm ghost" type="button" data-set="open-release">' + icon('globe') + '前往 GitHub 发布页</button></div>';
+    }
+    return '<div class="upd-card" id="upd-card">' +
+      '<div class="upd-head"><div class="src-health-title">' + icon('spark') + '应用更新</div>' +
+      '<button class="btn sm primary" type="button" data-set="check-update" id="upd-check-btn">' + icon('refresh') + (u ? '重新检查' : '检查更新') + '</button></div>' +
+      '<div class="upd-body">' + body + '</div>' +
+    '</div>';
+  }
+
+  function replaceBlock(root, selector, html) {
+    const old = root.querySelector(selector);
+    if (!old) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    const next = tmp.firstElementChild;
+    if (next) old.replaceWith(next);
+  }
+
   /* ============ 网易云账号（设置页） ============ */
   function wyAccountHtml() {
     const ne = window.EchoNetEase;
@@ -182,10 +272,34 @@
         '</ul>' +
       '</div>';
 
-    el.innerHTML = '<div class="view-inner">' + head + intro + '<div class="src-list">' + cards + '</div>' + help + '</div>';
+    el.innerHTML = '<div class="view-inner">' + head + healthPanelHtml() + intro + '<div class="src-list">' + cards + '</div>' + help + '</div>';
     const root = el.querySelector('.view-inner');
+    V.checkSourceHealth(false).then(() => {
+      if (my !== V.token) return;
+      replaceBlock(root, '#src-health-card', healthPanelHtml());
+    });
 
     root.addEventListener('click', async e => {
+      const hRefresh = e.target.closest('[data-health-refresh]');
+      if (hRefresh) {
+        if (hRefresh.disabled) return;
+        hRefresh.disabled = true;
+        await V.checkSourceHealth(true);
+        if (my !== V.token) return;
+        replaceBlock(root, '#src-health-card', healthPanelHtml());
+        U.toast('音源状态已刷新', 'success', 1600);
+        return;
+      }
+      const hPick = e.target.closest('[data-health-pick]');
+      if (hPick) {
+        const pid = hPick.dataset.healthPick;
+        if (!pid) return;
+        S.settings.searchPlatform = pid;
+        St.save();
+        replaceBlock(root, '#src-health-card', healthPanelHtml());
+        U.toast('已设为优先搜索源：' + (U.srcName(pid) || pid), 'success', 1600);
+        return;
+      }
       const top = e.target.closest('[data-src-top]');
       if (top) {
         if (top.dataset.srcTop === 'import-file') importSourceFile();
@@ -239,6 +353,12 @@
     });
 
     root.addEventListener('change', async e => {
+      if (e.target && e.target.id === 'src-auto-switch') {
+        S.settings.autoSwitchSource = !!e.target.checked;
+        St.save();
+        U.toast(e.target.checked ? '已开启搜索失败时自动换源' : '已关闭搜索自动换源', 'info', 1600);
+        return;
+      }
       const sw = e.target.closest('input[data-src="toggle"]');
       if (!sw) return;
       const card = sw.closest('.src-card');
@@ -409,6 +529,7 @@
           '<div class="set-group"><div class="set-group-title">' + icon('shield') + '数据与关于</div><div class="set-card">' +
             '<div class="about-card"><div class="about-logo">' + icon('music') + '</div>' +
               '<div style="flex:1;min-width:0"><div class="about-name">Music</div><div class="about-ver">版本 v' + esc(info.version || '未知') + ' · 黑胶质感音乐播放器 · 本地优先 · 无社交 / 无云村</div></div></div>' +
+            updateBlockHtml() +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">数据目录</div><div class="set-row-desc">歌单、收藏、播放记录、本地曲库索引与音源脚本都保存在这里</div></div>' +
               '<div class="set-row-ctrl"><span class="path-chip" title="' + esc(info.userData || '') + '">' + esc(info.userData || '—') + '</span><button class="btn sm ghost" data-set="open-userdata">' + icon('folder') + '打开</button></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">备份与恢复</div><div class="set-row-desc">将所有歌单、收藏、播放记录、设置、音源脚本导出为一个 JSON 备份文件；恢复后会覆盖当前数据并重新载入界面</div></div>' +
@@ -437,6 +558,14 @@
       });
     }
 
+    // 若启动静默检查尚未完成或尚未检查，打开设置页时自动补一次检查并刷新卡片
+    if (!V.updateInfo && E.app && E.app.checkUpdate) {
+      E.app.checkUpdate(false).then(res => {
+        if (my !== V.token || !res) return;
+        replaceBlock(root, '#upd-card', updateBlockHtml());
+      });
+    }
+
     root.addEventListener('click', async e => {
       const tc = e.target.closest('.theme-card');
       if (tc) { St.setTheme(tc.dataset.mode); V.rerender(); return; }
@@ -447,6 +576,40 @@
       const btn = e.target.closest('[data-set]');
       if (!btn) return;
       const act = btn.dataset.set;
+      if (act === 'check-update') {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        const oldHtml = btn.innerHTML;
+        btn.innerHTML = icon('refresh') + '检查中…';
+        let res;
+        try {
+          if (E.app && E.app.checkUpdate) res = await E.app.checkUpdate(true);
+          else res = await window.echoAPI.invoke('app:checkUpdate');
+        } catch (err) {
+          res = { ok: false, error: (err && err.message) || String(err) };
+        }
+        if (res && typeof res === 'object') V.updateInfo = res;
+        replaceBlock(root, '#upd-card', updateBlockHtml());
+        if (res && res.ok && res.hasUpdate) {
+          // 发现新版本的 toast 已由 checkUpdate 统一提示
+        } else if (res && res.ok) {
+          U.toast('当前已是最新版本', 'success', 1800);
+        } else {
+          U.toast('检查更新失败：' + ((res && res.error) || '无法访问 GitHub'), 'error', 2800);
+        }
+        if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = oldHtml; }
+        return;
+      }
+      if (act === 'download-update') {
+        const u = V.updateInfo || {};
+        openExternalUrl(u.downloadUrl || u.htmlUrl || RELEASE_URL);
+        return;
+      }
+      if (act === 'open-release') {
+        const u = V.updateInfo || {};
+        openExternalUrl(u.htmlUrl || RELEASE_URL);
+        return;
+      }
       if (act === 'netease-login') {
         if (!window.EchoNetEase) { U.toast('网易云模块未加载', 'error'); return; }
         window.EchoNetEase.openLogin({
