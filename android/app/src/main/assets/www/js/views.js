@@ -348,7 +348,7 @@
           '<div class="tr-cover"><img src="' + esc(U.trackCover(t)) + '" alt="" draggable="false" loading="lazy" decoding="async"></div>' +
           '<div class="tr-title-wrap"><div class="tr-name" title="' + esc(t.name) + '">' + esc(t.name) + '</div><div class="tr-tags">' + tags + '</div></div>' +
         '</div>' +
-        '<div class="tr-artist" data-artist="' + esc(primaryArtist(t.artist)) + '" title="' + esc((t.artist || '') + ' · 点击查看歌手') + '">' + esc(t.artist) + '</div>' +
+        '<div class="tr-artist" title="' + esc(t.artist || '') + '">' + esc(t.artist) + '</div>' +
         '<div class="tr-album" title="' + esc(t.album || '') + '">' + esc(t.album || '—') + '</div>' +
         '<div class="tr-dur">' + (t.duration ? U.fmtTime(t.duration) : '--:--') + '</div>' +
         '<div class="tr-actions">' +
@@ -373,14 +373,6 @@
       const idx = Number(row.dataset.idx);
       const t = tracks[idx];
       if (!t) return;
-      const artEl = e.target.closest('.tr-artist');
-      if (artEl && opts.artistClick !== false) {
-        const artist = artEl.dataset.artist || primaryArtist(t.artist);
-        if (artist && artist !== '未知歌手') {
-          E.app.navigate({ name: 'artist', params: { name: artist } });
-          return;
-        }
-      }
       const btn = e.target.closest('[data-act]');
       if (btn) {
         const act = btn.dataset.act;

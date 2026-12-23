@@ -875,8 +875,6 @@ body.mini #pb-mini .icon{transform:rotate(180deg)}
 .ls-item .chip{flex:none}
 
 /* ============ 歌手聚合 ============ */
-.tr-artist{cursor:pointer;transition:color .15s}
-.tr-artist:hover{color:var(--accent);text-decoration:underline}
 .artist-card{
   display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:14px 18px;margin-bottom:16px;
   border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 20%,var(--border));
