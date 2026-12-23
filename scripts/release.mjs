@@ -190,13 +190,13 @@ function checkProject() {
   if (lock.packages && lock.packages[''] && lock.packages[''].version !== version) problems.push('package-lock.json packages[""].version 与 package.json 不一致');
 
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  if (!readme.includes(`Music-v${version}-win32-x64.zip`)) problems.push(`README.md 未包含 Music-v${version}-win32-x64.zip`);
+  if (!readme.includes(`Music-Setup-${version}.exe`)) problems.push(`README.md 未包含 Music-Setup-${version}.exe`);
   if (!readme.includes(`Music-v${version}-android.apk`)) problems.push(`README.md 未包含 Music-v${version}-android.apk`);
   if (!readme.includes(`v${version}`)) problems.push(`README.md 未包含 v${version}`);
 
   const guide = fs.readFileSync(path.join(ROOT, '使用说明.txt'), 'utf8');
   if (!guide.includes(`v${version}`)) problems.push(`使用说明.txt 未包含 v${version}`);
-  if (!guide.includes(`Music-v${version}-win32-x64.zip`)) problems.push(`使用说明.txt 未包含 Music-v${version}-win32-x64.zip`);
+  if (!guide.includes(`Music-Setup-${version}.exe`)) problems.push(`使用说明.txt 未包含 Music-Setup-${version}.exe`);
   if (!guide.includes(`Music-v${version}-android.apk`)) problems.push(`使用说明.txt 未包含 Music-v${version}-android.apk`);
 
   const assetDiffs = checkAndroidAssets();
@@ -209,63 +209,50 @@ function checkProject() {
   return version;
 }
 
-function findElectronZipDir(electronVersion) {
+function findLocalElectronZip(electronVersion) {
   const cacheRoot = process.env.ELECTRON_CACHE || path.join(process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || '', 'AppData', 'Local'), 'electron', 'Cache');
   const wanted = `electron-v${electronVersion}-win32-x64.zip`;
-  if (!fs.existsSync(cacheRoot)) return null;
+  if (!fs.existsSync(cacheRoot)) return '';
   const stack = [cacheRoot];
   while (stack.length) {
     const dir = stack.pop();
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) stack.push(full);
-      else if (entry.name === wanted) return dir;
+      else if (entry.name === wanted) return full;
     }
   }
-  return null;
-}
-
-function zipDirectory(srcDir, zipFile) {
-  if (fs.existsSync(zipFile)) fs.rmSync(zipFile, { force: true });
-  const esc = (s) => s.replace(/'/g, "''");
-  const cmd = `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${esc(srcDir)}', '${esc(zipFile)}', [System.IO.Compression.CompressionLevel]::Optimal, $true)`;
-  run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { cwd: ROOT });
+  return '';
 }
 
 function buildWindows(version) {
   const pkg = readJson(path.join(ROOT, 'package.json'));
   const electronVersion = pkg.devDependencies && pkg.devDependencies.electron;
   if (!electronVersion) fail('package.json 缺少 devDependencies.electron');
-  const cli = path.join(ROOT, 'node_modules', '@electron', 'packager', 'bin', 'electron-packager.js');
-  if (!fs.existsSync(cli)) fail('未找到 electron-packager，请先执行 npm install');
-  const args = [
-    cli, '.', 'Music',
-    '--platform=win32', '--arch=x64',
-    `--icon=${path.join(ROOT, 'assets', 'icon.ico')}`,
-    '--out=dist', '--overwrite', '--asar',
-    '--ignore=^/(dist|android|scripts|tools|\\.screenshots|\\.git)',
-  ];
-  const zipDir = findElectronZipDir(electronVersion);
-  if (zipDir) {
-    args.push(`--electron-zip-dir=${zipDir}`);
-    log(`Windows 打包使用本地 Electron 缓存：${zipDir}`);
-  } else {
-    log(`未找到本地 Electron v${electronVersion} 缓存，将由 packager 自行下载`);
+  const cli = path.join(ROOT, 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
+  if (!fs.existsSync(cli)) fail('未找到 electron-builder，请先执行 npm install');
+  const args = [cli, '--win', 'nsis', '--x64', '--publish', 'never'];
+  const localZip = findLocalElectronZip(electronVersion);
+  if (localZip) {
+    args.push(`--config.electronDist=${localZip}`);
+    log(`Windows 打包使用本地 Electron 缓存：${localZip}`);
   }
-  log(`构建 Windows 便携版 v${version} ...`);
-  run(process.execPath, args, { cwd: ROOT });
-
-  const outDir = path.join(DIST, 'Music-win32-x64');
-  const exe = path.join(outDir, 'Music.exe');
-  if (!fs.existsSync(exe)) fail('Windows 打包失败：未生成 dist/Music-win32-x64/Music.exe');
+  log(`构建 Windows NSIS 安装包 v${version} ...`);
+  run(process.execPath, args, {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false',
+      // GitHub 二进制下载在部分网络下会被重置，默认走 npmmirror 镜像；可用环境变量覆盖
+      ELECTRON_BUILDER_BINARIES_MIRROR: process.env.ELECTRON_BUILDER_BINARIES_MIRROR || 'https://cdn.npmmirror.com/binaries/electron-builder-binaries/',
+    },
+  });
+  const installer = path.join(DIST, `Music-Setup-${version}.exe`);
+  if (!fs.existsSync(installer) || fs.statSync(installer).size < 20 * 1024 * 1024) fail(`Windows 安装包生成失败：dist/Music-Setup-${version}.exe`);
+  const unpacked = path.join(DIST, 'win-unpacked');
+  if (fs.existsSync(unpacked)) fs.rmSync(unpacked, { recursive: true, force: true });
   fs.copyFileSync(path.join(ROOT, '使用说明.txt'), path.join(DIST, '使用说明.txt'));
-  fs.copyFileSync(path.join(ROOT, '使用说明.txt'), path.join(outDir, '使用说明.txt'));
-
-  const zipPath = path.join(DIST, `Music-v${version}-win32-x64.zip`);
-  log('压缩 Windows 便携包 ...');
-  zipDirectory(outDir, zipPath);
-  if (!fs.existsSync(zipPath) || fs.statSync(zipPath).size < 1024 * 1024) fail('Windows 压缩包生成失败');
-  log(`Windows 便携包：${path.relative(ROOT, zipPath)}（${(fs.statSync(zipPath).size / 1048576).toFixed(1)} MB）`);
+  log(`Windows 安装包：${path.relative(ROOT, installer)}（${(fs.statSync(installer).size / 1048576).toFixed(1)} MB）`);
 }
 
 function buildAndroid(version) {
@@ -283,11 +270,16 @@ function buildAndroid(version) {
 function pruneOldArtifacts(version) {
   if (!fs.existsSync(DIST)) return;
   for (const name of fs.readdirSync(DIST)) {
-    const m = /^Music-v(\d+\.\d+\.\d+)-(win32-x64\.zip|android\.apk)$/.exec(name);
+    const m = /^Music-Setup-(\d+\.\d+\.\d+)\.exe$/.exec(name) || /^Music-v(\d+\.\d+\.\d+)-(win32-x64\.zip|android\.apk)$/.exec(name);
     if (m && m[1] !== version) {
       fs.rmSync(path.join(DIST, name), { force: true });
       log(`已清理旧版本产物：dist/${name}`);
     }
+  }
+  const legacyZipDir = path.join(DIST, 'Music-win32-x64');
+  if (fs.existsSync(legacyZipDir)) {
+    fs.rmSync(legacyZipDir, { recursive: true, force: true });
+    log('已清理旧的便携目录：dist/Music-win32-x64');
   }
   const legacy = path.join(DIST, 'Music-android.apk');
   if (fs.existsSync(legacy)) {
@@ -416,7 +408,7 @@ function defaultReleaseNotes(version) {
     const lines = commits.split(/\r?\n/).filter((l) => l && !l.includes('chore(release):'));
     if (lines.length) return `## Music v${version}\n\n${lines.join('\n')}`;
   } catch (e) { /* ignore */ }
-  return `## Music v${version}\n\n- Windows: Music-v${version}-win32-x64.zip\n- Android: Music-v${version}-android.apk`;
+  return `## Music v${version}\n\n- Windows: Music-Setup-${version}.exe\n- Android: Music-v${version}-android.apk`;
 }
 
 async function createGithubRelease(version, notes) {
@@ -451,7 +443,7 @@ async function createGithubRelease(version, notes) {
   }
 
   const artifacts = [
-    { name: `Music-v${version}-win32-x64.zip`, type: 'application/zip' },
+    { name: `Music-Setup-${version}.exe`, type: 'application/vnd.microsoft.portable-executable' },
     { name: `Music-v${version}-android.apk`, type: 'application/vnd.android.package-archive' },
   ];
   const assetsRes = await githubFetch(`${base}/releases/${release.id}/assets?per_page=100`, { method: 'GET' }, token);
@@ -486,9 +478,9 @@ async function publishVersion(version, options = {}) {
   assertClean('发布前');
   assertMainBranch();
   assertGithubOrigin();
-  const zip = path.join(DIST, `Music-v${version}-win32-x64.zip`);
+  const installer = path.join(DIST, `Music-Setup-${version}.exe`);
   const apk = path.join(DIST, `Music-v${version}-android.apk`);
-  if (!fs.existsSync(zip) || !fs.existsSync(apk)) fail(`缺少 v${version} 的本地构建产物，请先执行 npm run release -- ${version} 或 npm run release:build`);
+  if (!fs.existsSync(installer) || !fs.existsSync(apk)) fail(`缺少 v${version} 的本地构建产物，请先执行 npm run release -- ${version} 或 npm run release:build`);
   ensureTag(version);
   pushGithub(version);
   let notes = options.notes || '';
@@ -526,7 +518,7 @@ function printHelp() {
   check    检查版本号、文档、安卓资源是否一致
   sync     同步 src/renderer 与 assets/{sources,demo} 到安卓 assets/www
   bump     仅升级版本号并替换文档版本引用（唯一来源 package.json）
-  build    按当前 package.json 版本构建 Windows 便携包与安卓 APK
+  build    按当前 package.json 版本构建 Windows NSIS 安装包与安卓 APK
   release  升版本并构建（工作区需干净）；加 --publish 会自动提交、打 tag、推送 GitHub 并发布 Release
   publish  发布当前已构建版本（需工作区干净，自动创建/校验 tag 并上传 GitHub Release）
 `);
@@ -546,6 +538,10 @@ async function main() {
   }
   if (cmd === 'build') {
     buildAll(readVersion());
+    return;
+  }
+  if (cmd === 'pack') {
+    buildWindows(readVersion());
     return;
   }
   if (cmd === 'release') {

@@ -4,7 +4,7 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
-const { spawn, execFile } = require('child_process');
+const { spawn } = require('child_process');
 const { pathToFileURL, fileURLToPath } = require('url');
 
 const { JsonStore } = require('./src/main/store');
@@ -990,7 +990,7 @@ async function checkAppUpdateViaAtom(current) {
   if (!atom || !atom.tag) throw new Error('无法解析 GitHub Releases 信息');
   const latest = atom.tag.replace(/^v/i, '') || current;
   const tag = atom.tag.startsWith('v') ? atom.tag : `v${latest}`;
-  const assetName = process.platform === 'win32' ? `Music-v${latest}-win32-x64.zip` : `Music-v${latest}-android.apk`;
+  const assetName = process.platform === 'win32' ? `Music-Setup-${latest}.exe` : `Music-v${latest}-android.apk`;
   const fallbackHtml = `https://github.com/${UPDATE_REPO}/releases/tag/${tag}`;
   return {
     ok: true,
@@ -1015,7 +1015,7 @@ async function checkAppUpdate() {
     const latest = tag.replace(/^v/i, '') || current;
     const assets = Array.isArray(data && data.assets) ? data.assets : [];
     const picked = process.platform === 'win32'
-      ? (assets.find(a => /\.zip$/i.test(a.name || '')) || assets.find(a => /\.exe$/i.test(a.name || '')) || null)
+      ? (assets.find(a => /\.exe$/i.test(a.name || '')) || null)
       : (assets.find(a => /\.(dmg|zip|AppImage)$/i.test(a.name || '')) || null);
     return {
       ok: true,
@@ -1088,7 +1088,7 @@ function updateDownloadDir() {
 function sanitizeUpdateName(name, fallback) {
   let base = path.basename(String(name || '').trim());
   base = base.replace(/[\x00-\x1f<>:"|?*]/g, '_').replace(/[^\w.\-]+/g, '_').replace(/^\.+/, '');
-  return base || fallback || 'update.zip';
+  return base || fallback || 'Music-Setup-update.exe';
 }
 
 function sendUpdateProgress(payload) {
@@ -1109,9 +1109,9 @@ function startDesktopUpdateDownload(payload) {
     return { ok: false, busy: true, error: '已有更新包正在下载，请稍候', state: desktopUpdateState };
   }
   const version = String(payload.version || '');
-  const fallback = `Music-v${version || 'update'}-${process.platform === 'win32' ? 'win32-x64' : process.platform}.zip`;
+  const fallback = `Music-Setup-${version || 'update'}.exe`;
   const name = sanitizeUpdateName(payload.assetName || payload.name, fallback);
-  const fileName = /\.(zip|exe)$/i.test(name) ? name : name + '.zip';
+  const fileName = /\.exe$/i.test(name) ? name : name + '.exe';
   const dir = updateDownloadDir();
   const filePath = path.join(dir, fileName);
   try { fs.rmSync(filePath, { force: true }); } catch (e) { /* ignore */ }
@@ -1143,78 +1143,31 @@ async function installDesktopUpdate(payload) {
   payload = payload || {};
   const dir = updateDownloadDir();
   const rawPath = String(payload.path || payload.file || '');
-  let zipPath = rawPath ? path.resolve(rawPath) : path.join(dir, sanitizeUpdateName(payload.name, ''));
-  if (!fs.existsSync(zipPath)) {
+  let installerPath = rawPath ? path.resolve(rawPath) : path.join(dir, sanitizeUpdateName(payload.name, ''));
+  if (!fs.existsSync(installerPath)) {
     const fallbackName = sanitizeUpdateName(payload.name, '');
-    if (fallbackName) zipPath = path.join(dir, fallbackName);
+    if (fallbackName) installerPath = path.join(dir, fallbackName);
   }
   const checkDir = path.resolve(dir);
-  if (!zipPath || path.dirname(path.resolve(zipPath)).toLowerCase() !== checkDir.toLowerCase()) return { ok: false, error: '更新包路径无效' };
-  if (!fs.existsSync(zipPath)) return { ok: false, error: '更新包不存在，请重新下载' };
-  if (!/\.zip$/i.test(zipPath)) return { ok: false, error: '桌面端仅支持 zip 便携更新包' };
+  if (!installerPath || path.dirname(path.resolve(installerPath)).toLowerCase() !== checkDir.toLowerCase()) return { ok: false, error: '更新包路径无效' };
+  if (!fs.existsSync(installerPath)) return { ok: false, error: '更新包不存在，请重新下载' };
+  if (!/\.exe$/i.test(installerPath)) return { ok: false, error: '桌面端仅支持 exe 安装包更新' };
   if (!app.isPackaged) {
-    try { shell.showItemInFolder(zipPath); } catch (e) { /* ignore */ }
-    return { ok: false, error: '当前为开发模式，不执行覆盖安装；已打开更新包所在文件夹' };
+    try { shell.showItemInFolder(installerPath); } catch (e) { /* ignore */ }
+    return { ok: false, error: '当前为开发模式，不执行安装；已打开安装包所在文件夹' };
   }
-  const stage = path.join(dir, 'stage-' + Date.now());
-  const logPath = path.join(dir, 'apply-update.log');
-  const scriptPath = path.join(dir, 'apply-update.ps1');
   try {
-    fs.rmSync(stage, { recursive: true, force: true });
-    fs.mkdirSync(stage, { recursive: true });
-    const psq = s => "'" + String(s).replace(/'/g, "''") + "'";
     await new Promise((resolve, reject) => {
-      execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-        `Expand-Archive -LiteralPath ${psq(zipPath)} -DestinationPath ${psq(stage)} -Force`],
-      { windowsHide: true, timeout: 180000 }, (err) => err ? reject(new Error('解压更新包失败：' + ((err && err.message) || err))) : resolve());
+      const child = spawn(installerPath, ['/S', '--updated', '--force-run'], {
+        cwd: dir, detached: true, stdio: 'ignore', windowsHide: true,
+      });
+      child.once('spawn', () => { child.unref(); resolve(); });
+      child.once('error', reject);
     });
-    const exeName = path.basename(app.getPath('exe'));
-    let srcRoot = '';
-    const findRoot = (d, depth) => {
-      if (srcRoot || depth > 3) return;
-      try {
-        if (fs.existsSync(path.join(d, exeName))) { srcRoot = d; return; }
-        for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
-          if (ent.isDirectory()) findRoot(path.join(d, ent.name), depth + 1);
-          if (srcRoot) return;
-        }
-      } catch (e) { /* ignore */ }
-    };
-    findRoot(stage, 0);
-    if (!srcRoot) return { ok: false, error: '更新包内未找到 ' + exeName };
-    const installDir = path.dirname(app.getPath('exe'));
-    const exePath = path.join(installDir, exeName);
-    const script = `$ErrorActionPreference='Stop'\r\n` +
-      `$log=${psq(logPath)}\r\n` +
-      `function Log($m){ try { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + "] " + $m) -Encoding UTF8 } catch {} }\r\n` +
-      `try {\r\n` +
-      `  Log "waiting for process ${process.pid}"\r\n` +
-      `  try { Wait-Process -Id ${process.pid} -Timeout 30 -ErrorAction Stop } catch {}\r\n` +
-      `  Start-Sleep -Milliseconds 900\r\n` +
-      `  Log "copying ${srcRoot.replace(/'/g, "''")} -> ${installDir.replace(/'/g, "''")}"\r\n` +
-      `  $ok=$false\r\n` +
-      `  for($i=0; $i -lt 15; $i++){\r\n` +
-      `    try {\r\n` +
-      `      Copy-Item -Path (Join-Path ${psq(srcRoot)} '*') -Destination ${psq(installDir)} -Recurse -Force -ErrorAction Stop\r\n` +
-      `      $ok=$true; break\r\n` +
-      `    } catch { Log ("copy failed: " + $_.Exception.Message); Start-Sleep -Seconds 1 }\r\n` +
-      `  }\r\n` +
-      `  if(-not $ok){ throw "copy failed after retries" }\r\n` +
-      `  Log "starting ${exePath.replace(/'/g, "''")}"\r\n` +
-      `  Start-Process -FilePath ${psq(exePath)} -WorkingDirectory ${psq(installDir)}\r\n` +
-      `  Log "done"\r\n` +
-      `} catch { Log ("ERROR: " + $_.Exception.Message) }\r\n` +
-      `finally { try { Remove-Item -LiteralPath ${psq(stage)} -Recurse -Force -ErrorAction SilentlyContinue } catch {} }\r\n`;
-    fs.writeFileSync(scriptPath, '\uFEFF' + script, 'utf8');
-    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptPath], {
-      detached: true, stdio: 'ignore', windowsHide: true,
-    });
-    child.unref();
     setTimeout(() => { try { app.quit(); } catch (e) { /* ignore */ } }, 900);
     return { ok: true, prepared: true, willRestart: true, version: String(payload.version || desktopUpdateState.version || '') };
   } catch (e) {
-    try { fs.rmSync(stage, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
-    return { ok: false, error: (e && e.message) || String(e) };
+    return { ok: false, error: '启动安装程序失败：' + ((e && e.message) || String(e)) };
   }
 }
 

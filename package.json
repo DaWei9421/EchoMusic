@@ -1,14 +1,14 @@
 {
   "name": "music",
   "productName": "Music",
-  "version": "1.3.13",
+  "version": "1.3.14",
   "description": "Music - 黑胶风格、支持自定义音源的桌面音乐播放器",
   "main": "main.js",
   "author": "Music",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "pack": "electron-packager . \"Music\" --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --asar --ignore=\"^/(dist|android|scripts|tools|\\.screenshots|\\.git)\"",
+    "pack": "node scripts/release.mjs pack",
     "version:check": "node scripts/release.mjs check",
     "sync:android": "node scripts/release.mjs sync",
     "release": "node scripts/release.mjs release",
@@ -19,7 +19,45 @@
     "music-metadata": "7.14.0"
   },
   "devDependencies": {
-    "@electron/packager": "^18.3.3",
-    "electron": "33.2.0"
+    "electron": "33.2.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.echomusic.desktop",
+    "productName": "Music",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "src/**/*",
+      "assets/**/*",
+      "使用说明.txt"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Music-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Music",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

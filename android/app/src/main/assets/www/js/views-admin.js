@@ -100,7 +100,7 @@
       } else if (dl && dl.state === 'done') {
         dlHtml = '<div class="upd-progress"><div class="upd-progress-bar" style="width:100%"></div></div>' +
           '<div class="upd-progress-text ok">' + icon('check') + '安装包已下载完成（' + fmtUpdSize(dl.size || dl.received) + '）· ' +
-          (isAndroid ? '点击「安装更新」调起系统安装器' : '点击「安装更新」后应用会自动退出、替换并重启') + '</div>';
+          (isAndroid ? '点击「安装更新」调起系统安装器' : '点击「安装更新」后应用会自动退出并静默安装、重启') + '</div>';
         downloadBtn = '<button class="btn sm primary" type="button" data-set="install-update">' + icon('download') + '安装更新</button>' +
           '<button class="btn sm ghost" type="button" data-set="download-update">' + icon('refresh') + '重新下载</button>';
       } else if (dl && dl.state === 'error') {
