@@ -185,7 +185,7 @@
     const label = st.invalid ? '网易云登录已失效' : '未登录网易云账号';
     const desc = st.invalid
       ? '登录凭据已过期，请重新扫码登录；失效期间无法使用心动模式'
-      : '扫码登录后可使用网易云心动模式（纯网易云心动推荐）；未登录或接口不可用时无法开启或会自动回到普通播放';
+      : '扫码登录后可使用网易云心动模式（纯网易云心动推荐，推荐持续滚动且会话内不重复）；未登录时无法开启心动模式';
     return '<div class="set-row-label">' + esc(label) + '</div><div class="set-row-desc">' + esc(desc) + '</div>';
   }
 

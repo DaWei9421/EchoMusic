@@ -428,7 +428,7 @@
         '</section>' +
         '<div class="heart-banner' + (heartOn ? ' on' : '') + '" id="heart-banner" data-heart-toggle>' +
           '<div class="heart-banner-ic">' + icon('heart-pulse') + '</div>' +
-          '<div class="heart-banner-text"><strong>心动模式</strong><span>纯网易云心动推荐：需先登录网易云账号，开启后每首歌播完会自动衔接网易云心动推荐的下一首（单曲循环时仍保持单曲循环）；未登录或接口不可用时不会开启或会自动回到普通播放。也可以点底部播放栏的「心动」按钮随时开关。</span></div>' +
+          '<div class="heart-banner-text"><strong>心动模式</strong><span>纯网易云心动推荐：需先登录网易云账号，开启后每首歌播完会自动衔接网易云心动推荐的下一首（单曲循环时仍保持单曲循环）；推荐会随播放不断往后滚动且同一会话内不重复，取不到新歌时保持当前播放继续等下一轮，不会中断心动模式。也可以点底部播放栏的「心动」按钮随时开关。</span></div>' +
           '<button class="btn primary" data-action="toggle-heart"><span data-heart-label>' + heartLabel + '</span></button>' +
         '</div>' +
         '<section class="section">' +
