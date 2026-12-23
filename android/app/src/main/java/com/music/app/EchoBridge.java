@@ -55,6 +55,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -85,6 +86,9 @@ public class EchoBridge {
     private final File musicDir;
     private final Object storeLock = new Object();
     private final ExecutorService pool = Executors.newFixedThreadPool(6);
+    private static final int CACHE_LIMIT_DEFAULT_MB = 300;
+    private static final int CACHE_LIMIT_MAX_MB = 102400;
+    private final ScheduledExecutorService cacheGuard = Executors.newSingleThreadScheduledExecutor();
 
     private static final Set<String> AUDIO_EXT = new HashSet<>();
     static {
@@ -101,6 +105,11 @@ public class EchoBridge {
         this.coversDir = new File(act.getFilesDir(), "covers");
         if (!this.coversDir.exists()) this.coversDir.mkdirs();
         PlaybackService.setBridge(this);
+        // 启动时清掉上次更新留下的旧 APK（新版本已生效，旧安装包不再需要）
+        cleanUpdatesDir(null);
+        cacheGuard.scheduleWithFixedDelay(() -> {
+            try { enforceCacheLimit(); } catch (Throwable t) { /* ignore */ }
+        }, 60, 24 * 60 * 60, TimeUnit.SECONDS);
     }
 
     /* ------------------------------ 桥接调度 ------------------------------ */
@@ -402,6 +411,9 @@ public class EchoBridge {
             case "app:downloadUpdate": return appDownloadUpdate(data);
             case "app:updateStatus": return appUpdateStatus();
             case "app:installUpdate": return appInstallUpdate(data);
+            case "app:cacheInfo": return appCacheInfo();
+            case "app:clearCache": return appClearCache();
+            case "app:setCacheLimit": return appSetCacheLimit(data);
             case "sources:resolveUrl": return sourcesResolve(data);
             case "sources:lyric": return sourcesLyric(data);
             case "sources:importFile":
@@ -745,6 +757,154 @@ public class EchoBridge {
         } catch (Throwable t) {
             return fail(friendlyError(t));
         }
+    }
+
+    /* ------------------------------ 缓存占用与上限 ------------------------------ */
+
+    private static long dirSizeBytes(File f) {
+        long sum = 0;
+        if (f == null) return 0;
+        try {
+            if (f.isDirectory()) {
+                File[] list = f.listFiles();
+                if (list != null) for (File c : list) sum += dirSizeBytes(c);
+            } else {
+                sum += f.length();
+            }
+        } catch (Throwable t) { /* ignore */ }
+        return sum;
+    }
+
+    private File webViewCacheDir() { return new File(act.getCacheDir(), "WebView"); }
+    private File updateCacheDir() { return new File(act.getCacheDir(), "updates"); }
+
+    private long cacheUsageBytes() {
+        return dirSizeBytes(webViewCacheDir()) + dirSizeBytes(updateCacheDir());
+    }
+
+    private int readCacheLimitMB() {
+        try {
+            int v = act.getSharedPreferences("echo_cache", Activity.MODE_PRIVATE).getInt("limitMB", CACHE_LIMIT_DEFAULT_MB);
+            return Math.max(0, v);
+        } catch (Throwable t) { return CACHE_LIMIT_DEFAULT_MB; }
+    }
+
+    private void writeCacheLimitMB(int mb) {
+        try {
+            act.getSharedPreferences("echo_cache", Activity.MODE_PRIVATE).edit().putInt("limitMB", mb).apply();
+        } catch (Throwable t) { /* ignore */ }
+    }
+
+    private boolean isUpdateDownloading() {
+        synchronized (updateLock) { return "downloading".equals(updateState); }
+    }
+
+    private static void deleteRecursive(File f) {
+        if (f == null || !f.exists()) return;
+        try {
+            if (f.isDirectory()) {
+                File[] list = f.listFiles();
+                if (list != null) for (File c : list) deleteRecursive(c);
+            }
+            f.delete();
+        } catch (Throwable t) { /* ignore */ }
+    }
+
+    private void cleanUpdatesDir(File keep) {
+        try {
+            File dir = updateCacheDir();
+            if (!dir.exists()) return;
+            File[] list = dir.listFiles();
+            if (list == null) return;
+            String keepPath = keep == null ? "" : keep.getAbsolutePath();
+            for (File f : list) {
+                if (f == null) continue;
+                if (!keepPath.isEmpty() && keepPath.equals(f.getAbsolutePath())) continue;
+                deleteRecursive(f);
+            }
+        } catch (Throwable t) { /* ignore */ }
+    }
+
+    private void clearWebViewHttpCache() {
+        try {
+            final CountDownLatch latch = new CountDownLatch(1);
+            act.runOnUiThread(() -> {
+                try { if (web != null) web.clearCache(true); } catch (Throwable t) { /* ignore */ } finally { latch.countDown(); }
+            });
+            latch.await(3, TimeUnit.SECONDS);
+        } catch (Throwable t) { /* ignore */ }
+        for (String sub : new String[]{"Default/HTTP Cache", "Default/Code Cache"}) {
+            try {
+                File dir = new File(webViewCacheDir(), sub);
+                File[] list = dir.exists() ? dir.listFiles() : null;
+                if (list != null) for (File f : list) deleteRecursive(f);
+            } catch (Throwable t) { /* ignore */ }
+        }
+    }
+
+    private JSONObject appCacheInfo() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("ok", true);
+            o.put("bytes", cacheUsageBytes());
+            o.put("limitMB", readCacheLimitMB());
+            o.put("defaultLimitMB", CACHE_LIMIT_DEFAULT_MB);
+        } catch (Exception e) { /* ignore */ }
+        return o;
+    }
+
+    private File pendingInstaller() {
+        synchronized (updateLock) {
+            if ("done".equals(updateState) && updatePath != null && !updatePath.isEmpty()) return new File(updatePath);
+        }
+        return null;
+    }
+
+    private long wipeCache() {
+        long before = cacheUsageBytes();
+        clearWebViewHttpCache();
+        cleanUpdatesDir(pendingInstaller());
+        return Math.max(0, before - cacheUsageBytes());
+    }
+
+    private Object appClearCache() {
+        if (isUpdateDownloading()) return fail("正在下载更新包，暂不能清理缓存");
+        long freed = wipeCache();
+        JSONObject o = appCacheInfo();
+        try {
+            o.put("freed", freed);
+            o.put("cleared", true);
+        } catch (Exception e) { /* ignore */ }
+        return o;
+    }
+
+    private Object appSetCacheLimit(JSONObject data) {
+        int mb = data.optInt("limitMB", CACHE_LIMIT_DEFAULT_MB);
+        if (mb < 0) mb = 0;
+        if (mb > CACHE_LIMIT_MAX_MB) mb = CACHE_LIMIT_MAX_MB;
+        writeCacheLimitMB(mb);
+        long freed = 0;
+        boolean cleared = false;
+        try {
+            if (mb > 0 && cacheUsageBytes() > mb * 1048576L && !isUpdateDownloading()) {
+                freed = wipeCache();
+                cleared = freed > 0;
+            }
+        } catch (Throwable t) { /* ignore */ }
+        JSONObject o = appCacheInfo();
+        try {
+            o.put("freed", freed);
+            o.put("cleared", cleared);
+        } catch (Exception e) { /* ignore */ }
+        return o;
+    }
+
+    private void enforceCacheLimit() {
+        int limit = readCacheLimitMB();
+        if (limit <= 0) return;
+        if (cacheUsageBytes() <= limit * 1048576L) return;
+        if (isUpdateDownloading()) return;
+        wipeCache();
     }
 
     /* ------------------------------ 应用内更新下载与安装 ------------------------------ */

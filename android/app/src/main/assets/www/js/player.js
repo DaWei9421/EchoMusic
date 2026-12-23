@@ -409,7 +409,10 @@
     const keyword = [track.name, artist && artist !== '未知歌手' ? artist : ''].filter(Boolean).join(' ').trim();
     if (!keyword) return '';
     try {
-      const res = await window.echoAPI.invoke('sources:search', { platform: 'wy', keyword, limit: 8 });
+      const payload = { platform: 'wy', keyword, limit: 8 };
+      const res = (window.EchoNetEase && EchoNetEase.searchSongs)
+        ? await EchoNetEase.searchSongs(payload)
+        : await window.echoAPI.invoke('sources:search', payload);
       const list = res && res.ok && Array.isArray(res.list) ? res.list : [];
       if (!list.length) return '';
       const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '');

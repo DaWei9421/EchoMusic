@@ -139,7 +139,7 @@
       let xored = '';
       for (let i = 0; i < devBytes.length; i++) xored += String.fromCharCode(devBytes[i] ^ XOR.charCodeAt(i % XOR.length));
       const encodedId = bytesToB64(utf8Bytes(deviceId + ' ' + bytesToB64(md5Bytes(utf8Bytes(xored)))));
-      const r = await request('register/anonimous', { username: encodedId });
+      const r = await request('register/anonimous', { username: encodedId }, session.anon || '');
       const j = r.json || {};
       last = j;
       const merged = applyCookieUpdates(session.anon, r.setCookie, j.cookie);
@@ -241,7 +241,7 @@
     if (!r || !r.ok) throw new Error((r && r.error) || 'AES 加密失败');
     return r.data;
   }
-  async function mobileWeapi(path, data) {
+  async function mobileWeapi(path, data, cookieOverride) {
     const json = JSON.stringify(data || {});
     const secKey = randomString(16, BASE62);
     const params = aesEncryptMobile(aesEncryptMobile(json, PRESET_KEY), secKey);
@@ -256,7 +256,7 @@
         'User-Agent': UA,
         'Referer': 'https://music.163.com/',
         'Origin': 'https://music.163.com',
-        'Cookie': buildCookieHeader(),
+        'Cookie': cookieOverride != null ? cookieOverride : buildCookieHeader(),
       },
       body: body,
     });
@@ -264,17 +264,17 @@
     const text = res.bodyBase64 ? b64ToUtf8(res.bodyBase64) : '';
     return { status: res.status, text: text, setCookie: Array.isArray(res.setCookie) ? res.setCookie : [] };
   }
-  async function desktopWeapi(path, data) {
+  async function desktopWeapi(path, data, cookieOverride) {
     const res = await window.echoAPI.invoke('netease:weapi', {
       path: String(path || '').replace(/^\/+/, ''),
       data: data || {},
-      cookie: buildCookieHeader(),
+      cookie: cookieOverride != null ? cookieOverride : buildCookieHeader(),
     });
     if (!res || !res.ok) throw new Error((res && res.error) || '网络请求失败');
     return { status: res.status, text: res.text || '', setCookie: Array.isArray(res.setCookie) ? res.setCookie : [] };
   }
-  async function request(path, data) {
-    const res = isMobile() ? await mobileWeapi(path, data) : await desktopWeapi(path, data);
+  async function request(path, data, cookieOverride) {
+    const res = isMobile() ? await mobileWeapi(path, data, cookieOverride) : await desktopWeapi(path, data, cookieOverride);
     let json = null;
     try { json = res.text ? JSON.parse(res.text) : null; } catch (e) { json = null; }
     return { status: res.status, text: res.text, json: json || {}, setCookie: res.setCookie || [] };
@@ -436,6 +436,84 @@
     try { if (isLoggedIn()) await getPlaylistId(true); } catch (e) { /* ignore */ }
     notify();
     return status();
+  }
+
+  /* ------------------------------ 匿名网页搜索 ------------------------------ */
+  // 只使用匿名设备凭据（MUSIC_A）走网页版同款 weapi 搜索，不携带登录账号 Cookie，避免与账户绑定
+  async function searchTracks(keyword, limit, offset) {
+    keyword = String(keyword == null ? '' : keyword).trim();
+    if (!keyword) return { ok: false, error: '缺少搜索关键词', list: [], tracks: [], total: 0, hasMore: false };
+    await ready;
+    limit = Math.max(1, Math.min(50, Math.floor(Number(limit) || 30)));
+    offset = Math.max(0, Math.floor(Number(offset) || 0));
+    try {
+      if (!session) session = {};
+      if (!/(?:^|;\s*)MUSIC_A=/.test(session.anon || '')) {
+        await ensureGuestToken();
+      }
+      const guestCookie = (session && session.anon) || '';
+      if (!/(?:^|;\s*)MUSIC_A=/.test(guestCookie)) {
+        return { ok: false, error: '获取网易云匿名访问凭据失败', list: [], tracks: [], total: 0, hasMore: false };
+      }
+      const r = await request('search/get/web', {
+        s: keyword, type: 1, limit: limit, offset: offset, total: true,
+      }, guestCookie);
+      const j = r.json || {};
+      const code = Number(j.code);
+      if (code !== 200) {
+        if (code === -462) return { ok: false, error: '网易云搜索触发安全验证（-462），该源暂时不可用', list: [], tracks: [], total: 0, hasMore: false };
+        return { ok: false, error: j.message || j.msg || ('网易云搜索接口返回异常（code=' + code + '）'), list: [], tracks: [], total: 0, hasMore: false };
+      }
+      const result = j.result || {};
+      const songs = (Array.isArray(result.songs) ? result.songs : []).map(normalizeSong).filter(Boolean);
+      // 网页搜索接口不返回封面，用同一匿名会话批量补全歌曲详情
+      if (songs.some(s => !s.cover)) {
+        try {
+          const ids = songs.filter(s => !s.cover && /^\d+$/.test(s.id)).slice(0, 50).map(s => s.id);
+          if (ids.length) {
+            const c = '[' + ids.map(id => '{"id":' + id + '}').join(',') + ']';
+            const dr = await request('v3/song/detail', { c: c }, guestCookie);
+            const dj = dr.json || {};
+            const dl = Array.isArray(dj.songs) ? dj.songs : ((dj.data && Array.isArray(dj.data.songs)) ? dj.data.songs : []);
+            const map = {};
+            dl.forEach(raw => { const n = normalizeSong(raw); if (n) map[n.id] = n; });
+            songs.forEach(s => {
+              const full = map[s.id];
+              if (!full) return;
+              if (!s.cover) s.cover = full.cover;
+              if (!s.album) s.album = full.album;
+              if (!s.albumId) s.albumId = full.albumId;
+              if (!s.dt) s.dt = full.dt;
+            });
+          }
+        } catch (e) { /* 封面补全失败不影响搜索 */ }
+      }
+      const tracks = songs.map(toTrack);
+      const total = Number(result.songCount) || 0;
+      const hasMore = total > 0 ? (offset + songs.length < total) : (songs.length >= limit);
+      return { ok: true, list: tracks, tracks: tracks, total: total, hasMore: hasMore };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || String(e), list: [], tracks: [], total: 0, hasMore: false };
+    }
+  }
+
+  async function searchSongs(payload) {
+    const p = payload || {};
+    if ((p.platform || 'wy') === 'wy') {
+      const limit = Math.max(1, Math.min(50, Math.floor(Number(p.limit) || 30)));
+      const page = Math.max(1, Math.floor(Number(p.page) || 1));
+      const r = await searchTracks(p.keyword, limit, (page - 1) * limit);
+      if (r && r.ok) {
+        const ex = new Set((Array.isArray(p.excludeKeys) ? p.excludeKeys : []).map(String));
+        const list = (r.list || []).filter(t => t && t.key && !ex.has(t.key));
+        return { ok: true, list: list, mode: 'netease', page: page, hasMore: r.hasMore, total: r.total || undefined };
+      }
+    }
+    try {
+      return await window.echoAPI.invoke('sources:search', p);
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || String(e), list: [] };
+    }
   }
 
   /* ------------------------------ 心动模式接口 ------------------------------ */
@@ -875,6 +953,8 @@
     heartTracks: heartTracks,
     dailyTracks: dailyTracks,
     newSongs: newSongs,
+    searchTracks: searchTracks,
+    searchSongs: searchSongs,
     openLogin: openLogin,
   };
 

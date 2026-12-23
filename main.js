@@ -1171,6 +1171,85 @@ async function installDesktopUpdate(payload) {
   }
 }
 
+/* ------------------------------ 缓存管理与上限 ------------------------------ */
+const CACHE_LIMIT_DEFAULT_MB = 300;
+const CACHE_LIMIT_MAX_MB = 102400;
+// 仅清理可再生的播放/请求缓存，不动 store.json、covers、sources 与登录态
+const CACHE_DIR_NAMES = ['Cache'];
+let cacheGuardTimer = null;
+
+function cacheLimitFile() { return path.join(userDataDir, 'cache-limit.json'); }
+
+function readCacheLimitMB() {
+  try {
+    const j = JSON.parse(fs.readFileSync(cacheLimitFile(), 'utf8'));
+    const n = Number(j && j.limitMB);
+    if (Number.isFinite(n) && n >= 0) return Math.round(n);
+  } catch (e) { /* ignore */ }
+  return CACHE_LIMIT_DEFAULT_MB;
+}
+
+function writeCacheLimitMB(mb) {
+  try {
+    fs.mkdirSync(userDataDir, { recursive: true });
+    fs.writeFileSync(cacheLimitFile(), JSON.stringify({ limitMB: mb }, null, 2), 'utf8');
+  } catch (e) { /* ignore */ }
+}
+
+function dirSizeBytes(dir) {
+  let total = 0;
+  try {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const ent of entries) {
+      const p = path.join(dir, ent.name);
+      try {
+        if (ent.isDirectory()) total += dirSizeBytes(p);
+        else total += fs.statSync(p).size;
+      } catch (e) { /* ignore */ }
+    }
+  } catch (e) { /* ignore */ }
+  return total;
+}
+
+function cacheUsageBytes() {
+  let total = 0;
+  for (const name of CACHE_DIR_NAMES) total += dirSizeBytes(path.join(userDataDir, name));
+  total += dirSizeBytes(updateDownloadDir());
+  return total;
+}
+
+function isUpdateDownloading() { return !!(desktopUpdateState && desktopUpdateState.state === 'downloading'); }
+
+function cacheInfoPayload() {
+  return { ok: true, bytes: cacheUsageBytes(), limitMB: readCacheLimitMB(), defaultLimitMB: CACHE_LIMIT_DEFAULT_MB };
+}
+
+async function clearAppCache() {
+  const before = cacheUsageBytes();
+  const downloading = isUpdateDownloading();
+  try { await session.defaultSession.clearCache(); } catch (e) { /* ignore */ }
+  if (!downloading) {
+    try { fs.rmSync(updateDownloadDir(), { recursive: true, force: true }); } catch (e) { /* ignore */ }
+  }
+  const after = cacheUsageBytes();
+  return { before, after, freed: Math.max(0, before - after) };
+}
+
+async function enforceCacheLimit() {
+  const limit = readCacheLimitMB();
+  if (limit <= 0) return null;
+  if (cacheUsageBytes() <= limit * 1024 * 1024) return null;
+  if (isUpdateDownloading()) return null;
+  return clearAppCache();
+}
+
+function startCacheGuard() {
+  setTimeout(() => { enforceCacheLimit().catch(() => {}); }, 8000);
+  if (cacheGuardTimer) clearInterval(cacheGuardTimer);
+  cacheGuardTimer = setInterval(() => { enforceCacheLimit().catch(() => {}); }, 24 * 60 * 60 * 1000);
+  if (cacheGuardTimer.unref) cacheGuardTimer.unref();
+}
+
 /* ------------------------------ IPC ------------------------------ */
 function registerIpc() {
   ipcMain.handle('app:info', () => ({
@@ -1186,6 +1265,32 @@ function registerIpc() {
   ipcMain.handle('app:installUpdate', async (_e, payload) => {
     try { return await installDesktopUpdate(payload || {}); }
     catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
+  });
+  ipcMain.handle('app:cacheInfo', () => {
+    try { return cacheInfoPayload(); }
+    catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
+  });
+  ipcMain.handle('app:clearCache', async () => {
+    try {
+      if (isUpdateDownloading()) return { ok: false, error: '正在下载更新包，暂不能清理缓存' };
+      const res = await clearAppCache();
+      return { ...cacheInfoPayload(), freed: res.freed, cleared: true };
+    } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
+  });
+  ipcMain.handle('app:setCacheLimit', async (_e, payload) => {
+    try {
+      const raw = Number(payload && payload.limitMB);
+      const mb = Math.max(0, Math.min(CACHE_LIMIT_MAX_MB, Math.round(Number.isFinite(raw) ? raw : CACHE_LIMIT_DEFAULT_MB)));
+      writeCacheLimitMB(mb);
+      let freed = 0;
+      let cleared = false;
+      if (mb > 0 && cacheUsageBytes() > mb * 1024 * 1024 && !isUpdateDownloading()) {
+        const res = await clearAppCache();
+        freed = res.freed;
+        cleared = freed > 0;
+      }
+      return { ...cacheInfoPayload(), freed, cleared };
+    } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
   });
   ipcMain.handle('app:openExternal', (_e, payload) => {
     const url = typeof payload === 'string' ? payload : (payload && payload.url) || '';
@@ -1434,6 +1539,8 @@ if (!gotLock) {
       }
     } catch (e) { /* ignore */ }
     store = new JsonStore(path.join(userDataDir, 'store.json'));
+    // 启动时清掉上次更新留下的安装包（此时没有进行中的下载/安装）
+    try { fs.rmSync(updateDownloadDir(), { recursive: true, force: true }); } catch (e) { /* ignore */ }
 
     manager = new SourceManager({
       onEvent: (type, data) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('source:event', { type, data }); },
@@ -1461,6 +1568,7 @@ if (!gotLock) {
     createMainWindow();
     createTray();
     applyMediaKeys();
+    startCacheGuard();
   });
 
   app.on('before-quit', () => {

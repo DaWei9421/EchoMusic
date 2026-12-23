@@ -60,10 +60,25 @@
     if (!force && st.items && now - st.at < V.HEALTH_TTL) return Promise.resolve(st.items);
     if (st.loading && !force) return st.loading;
     const p = window.echoAPI.invoke('sources:health', {})
-      .then(res => {
+      .then(async res => {
         if (res && res.ok && Array.isArray(res.items)) {
           st.items = res.items;
           st.at = res.checkedAt || Date.now();
+          // 用匿名网页接口探测网易云搜索，不依赖登录账号
+          if (window.EchoNetEase && EchoNetEase.searchTracks) {
+            const wyItem = st.items.find(x => x && x.platform === 'wy');
+            if (wyItem) {
+              const t0 = Date.now();
+              try {
+                const pr = await EchoNetEase.searchTracks('周杰伦', 1, 0);
+                const ms = Date.now() - t0;
+                if (pr && pr.ok) Object.assign(wyItem, { status: ms > 3000 ? 'slow' : 'ok', ms: ms, count: (pr.list || []).length, error: '' });
+                else if (pr && pr.error) Object.assign(wyItem, { status: 'fail', ms: ms, error: pr.error });
+              } catch (e) { /* 保留服务端检测结果 */ }
+            }
+          }
+          const switched = V.applyHealthAutoSwitch();
+          if (switched) U.toast('当前优先源不可用，已自动切换到 ' + (U.srcName(switched) || switched), 'success', 2600);
         }
         st.loading = null;
         return st.items || [];
@@ -77,6 +92,22 @@
     return items.find(x => x && x.platform === platformId) || null;
   };
   V.autoSwitchOn = function () { return S.settings.autoSwitchSource !== false; };
+  V.applyHealthAutoSwitch = function () {
+    if (!V.autoSwitchOn()) return '';
+    const items = V.sourceHealth.items || [];
+    const cur = S.settings.searchPlatform || 'wy';
+    const h = items.find(x => x && x.platform === cur);
+    if (!h || h.status !== 'fail') return '';
+    const rank = { ok: 0, slow: 1 };
+    const cands = items.filter(x => x && x.platform !== cur && (x.status === 'ok' || x.status === 'slow'))
+      .sort((a, b) => (rank[a.status] - rank[b.status]) || ((Number(a.ms) || 9999) - (Number(b.ms) || 9999)));
+    if (!cands.length) return '';
+    const best = cands[0].platform;
+    S.settings.searchPlatform = best;
+    if (V.search && V.search.platform === cur) V.search.platform = best;
+    try { S.save(); } catch (e) { /* ignore */ }
+    return best;
+  };
   V.healthFallbackOrder = async function (exclude) {
     exclude = exclude || [];
     const platforms = await V.getPlatforms();

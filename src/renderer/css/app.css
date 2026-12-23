@@ -1002,3 +1002,85 @@ body.mini #pb-mini .icon{transform:rotate(180deg)}
   .disc-panel{padding:12px}
   .disc-chip{height:30px;padding:0 12px;font-size:12.5px}
 }
+
+/* ================= 液态玻璃（桌面端）主题覆盖 ================= */
+html[data-theme="dark"]{
+  --bg:#08080c;
+  --bg-2:rgba(255,255,255,.065);
+  --bg-3:rgba(255,255,255,.09);
+  --bg-hover:rgba(255,255,255,.10);
+  --bg-active:rgba(255,255,255,.14);
+  --sidebar-bg:rgba(10,10,15,.62);
+  --panel:rgba(255,255,255,.075);
+  --text:#f7f5fa;
+  --text-2:rgba(255,255,255,.72);
+  --text-3:rgba(255,255,255,.48);
+  --border:rgba(255,255,255,.14);
+  --border-2:rgba(255,255,255,.08);
+  --titlebar-bg:linear-gradient(100deg, rgba(255,90,64,.42), rgba(30,20,40,.35) 55%, rgba(120,60,255,.24));
+  --titlebar-fg:#ffffff;
+  --titlebar-fg-dim:rgba(255,255,255,.66);
+  --titlebar-hover:rgba(255,255,255,.14);
+}
+html[data-theme="light"]{
+  --bg:#eef0f6;
+  --bg-2:rgba(255,255,255,.62);
+  --bg-3:rgba(255,255,255,.55);
+  --bg-hover:rgba(255,255,255,.72);
+  --bg-active:rgba(255,255,255,.85);
+  --sidebar-bg:rgba(255,255,255,.42);
+  --panel:rgba(255,255,255,.66);
+  --border:rgba(255,255,255,.82);
+  --border-2:rgba(255,255,255,.55);
+  --titlebar-bg:linear-gradient(100deg, rgba(255,110,80,.88), rgba(236,65,65,.8) 55%, rgba(255,130,130,.78));
+}
+body{background:var(--bg)}
+body::before, body::after{content:"";position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0}
+body::before{width:520px;height:520px;left:-160px;top:-100px;background:radial-gradient(circle at 35% 35%, color-mix(in srgb,var(--accent) 85%, #ff9a66), transparent 70%);opacity:.32}
+body::after{width:520px;height:520px;right:-160px;bottom:-120px;background:radial-gradient(circle,#7a4dff,#2f6bff 55%,transparent 72%);opacity:.2}
+html[data-theme="dark"] body::before{opacity:.5}
+html[data-theme="dark"] body::after{opacity:.34}
+#app{background:transparent;position:relative;z-index:1}
+#titlebar{
+  background:var(--titlebar-bg) !important;
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  box-shadow:inset 0 -1px 0 rgba(255,255,255,.12), 0 8px 22px rgba(0,0,0,.16);
+}
+#sidebar{
+  background:var(--sidebar-bg) !important;
+  -webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);
+  border-right:1px solid var(--border);
+}
+#view{background:transparent !important}
+#playerbar{
+  background:linear-gradient(150deg, rgba(46,44,54,.66), rgba(20,20,26,.74)) !important;
+  border:1px solid rgba(255,255,255,.16) !important;
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  box-shadow:0 14px 34px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.22) !important;
+}
+html[data-theme="light"] #playerbar{
+  background:linear-gradient(150deg, rgba(255,255,255,.82), rgba(255,255,255,.62)) !important;
+  border-color:rgba(255,255,255,.9) !important;
+  box-shadow:0 14px 34px rgba(50,60,110,.14), inset 0 1px 0 #fff !important;
+}
+.hero,.reco-panel,.src-card,.set-card,.upd-card,.mine-card,.disc-card,.disc-panel,.list-hero,.artist-hero,.search-suggest,.card,.stat-card,.about-card{
+  -webkit-backdrop-filter:blur(22px) saturate(165%);backdrop-filter:blur(22px) saturate(165%);
+  border:1px solid var(--border) !important;
+  box-shadow:0 14px 34px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.18);
+}
+html[data-theme="light"] .hero,
+html[data-theme="light"] .reco-panel,
+html[data-theme="light"] .src-card,
+html[data-theme="light"] .set-card,
+html[data-theme="light"] .upd-card,
+html[data-theme="light"] .mine-card,
+html[data-theme="light"] .disc-card,
+html[data-theme="light"] .disc-panel,
+html[data-theme="light"] .list-hero,
+html[data-theme="light"] .artist-hero,
+html[data-theme="light"] .search-suggest,
+html[data-theme="light"] .card,
+html[data-theme="light"] .stat-card,
+html[data-theme="light"] .about-card{
+  box-shadow:0 14px 34px rgba(50,60,110,.10), inset 0 1px 0 rgba(255,255,255,.9);
+}

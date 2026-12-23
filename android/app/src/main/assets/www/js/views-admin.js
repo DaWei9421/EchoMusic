@@ -13,6 +13,7 @@
   /* ============ 应用更新 / 音源健康 共用 ============ */
   const RELEASE_URL = 'https://github.com/DaWei9421/EchoMusic/releases/latest';
   let updDl = { state: 'idle' };
+  let cacheInfo = null;
   const SRC_HEALTH_ORDER = [
     { id: 'wy', name: '网易云' }, { id: 'kw', name: '酷我' }, { id: 'kg', name: '酷狗' },
     { id: 'tx', name: 'QQ音乐' }, { id: 'mg', name: '咪咕' },
@@ -48,6 +49,7 @@
         '<span class="src-health-state ' + cls + '">' + V.healthLabel(status) + '</span>' +
         '<span class="src-health-ms">' + ms + '</span>' +
         '<span class="src-health-cur">' + (p.id === cur ? icon('check') + '当前优先' : '') + '</span>' +
+        (h && h.status === 'fail' && h.error ? '<span class="src-health-reason">' + esc(h.error) + '</span>' : '') +
       '</button>';
     }).join('');
     return '<div class="src-health-card" id="src-health-card">' +
@@ -140,6 +142,30 @@
     tmp.innerHTML = html;
     const next = tmp.firstElementChild;
     if (next) old.replaceWith(next);
+  }
+
+  /* ============ 缓存管理 ============ */
+  function fmtCacheSize(bytes) {
+    const n = Math.max(0, Number(bytes) || 0);
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+    return n + ' B';
+  }
+
+  function cacheBlockHtml() {
+    const c = cacheInfo || {};
+    const loading = !cacheInfo;
+    const limit = c.limitMB != null ? Number(c.limitMB) : 300;
+    const def = Number(c.defaultLimitMB) || 300;
+    return '<div id="cache-block">' +
+      '<div class="set-row"><div class="set-row-info"><div class="set-row-label">播放缓存</div>' +
+        '<div class="set-row-desc">当前占用：<b>' + (loading ? '统计中…' : esc(fmtCacheSize(c.bytes))) + '</b>。主要是播放音频与加载封面产生的临时缓存，清理不会影响歌单、收藏、播放记录、本地曲库与音源脚本</div></div>' +
+        '<div class="set-row-ctrl"><button class="btn sm ghost" type="button" data-set="clear-cache"' + (loading ? ' disabled' : '') + '>' + icon('trash') + '清理缓存</button></div></div>' +
+      '<div class="set-row"><div class="set-row-info"><div class="set-row-label">缓存上限</div>' +
+        '<div class="set-row-desc">缓存超过上限时自动清理；填 0 表示不限制（默认 ' + def + ' MB）</div></div>' +
+        '<div class="set-row-ctrl"><input class="input" type="number" id="set-cache-limit" min="0" max="102400" step="50" style="width:110px" value="' + esc(String(limit)) + '"><span class="set-unit">MB</span>' +
+          '<button class="btn sm ghost" type="button" data-set="save-cache-limit">保存</button></div></div>' +
+    '</div>';
   }
 
   async function syncUpdateStatus(fallback) {
@@ -591,6 +617,7 @@
             '<div class="about-card"><div class="about-logo">' + icon('music') + '</div>' +
               '<div style="flex:1;min-width:0"><div class="about-name">Music</div><div class="about-ver">版本 v' + esc(info.version || '未知') + ' · 黑胶质感音乐播放器 · 本地优先 · 无社交 / 无云村</div></div></div>' +
             updateBlockHtml() +
+            cacheBlockHtml() +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">数据目录</div><div class="set-row-desc">歌单、收藏、播放记录、本地曲库索引与音源脚本都保存在这里</div></div>' +
               '<div class="set-row-ctrl"><span class="path-chip" title="' + esc(info.userData || '') + '">' + esc(info.userData || '—') + '</span><button class="btn sm ghost" data-set="open-userdata">' + icon('folder') + '打开</button></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">备份与恢复</div><div class="set-row-desc">将所有歌单、收藏、播放记录、设置、音源脚本导出为一个 JSON 备份文件；恢复后会覆盖当前数据并重新载入界面</div></div>' +
@@ -634,6 +661,11 @@
           updDl = st;
           replaceBlock(root, '#upd-card', updateBlockHtml());
         }
+      }).catch(() => {});
+      window.echoAPI.invoke('app:cacheInfo').then(res => {
+        if (my !== V.token || !res || res.ok === false) return;
+        cacheInfo = res;
+        replaceBlock(root, '#cache-block', cacheBlockHtml());
       }).catch(() => {});
     }
 
@@ -812,6 +844,30 @@
         S.settings.downloadDir = ''; St.save();
         U.toast('已恢复默认下载目录', 'success', 1500);
         V.rerender();
+        return;
+      }
+      if (act === 'clear-cache') {
+        btn.disabled = true;
+        const res = await window.echoAPI.invoke('app:clearCache');
+        btn.disabled = false;
+        if (!res || res.ok === false) { U.toast('清理缓存失败：' + ((res && res.error) || '未知错误'), 'error', 2400); return; }
+        cacheInfo = res;
+        replaceBlock(root, '#cache-block', cacheBlockHtml());
+        U.toast('已清理缓存 ' + fmtCacheSize(res.freed || 0), 'success', 1800);
+        return;
+      }
+      if (act === 'save-cache-limit') {
+        const inp = root.querySelector('#set-cache-limit');
+        const raw = inp ? Number(inp.value) : NaN;
+        if (!Number.isFinite(raw) || raw < 0) { U.toast('请输入不小于 0 的缓存上限（MB）', 'error', 2000); return; }
+        btn.disabled = true;
+        const res = await window.echoAPI.invoke('app:setCacheLimit', { limitMB: Math.round(raw) });
+        btn.disabled = false;
+        if (!res || res.ok === false) { U.toast('保存缓存上限失败：' + ((res && res.error) || '未知错误'), 'error', 2400); return; }
+        cacheInfo = res;
+        replaceBlock(root, '#cache-block', cacheBlockHtml());
+        if (res.cleared) U.toast('缓存上限已设为 ' + res.limitMB + ' MB，已自动清理 ' + fmtCacheSize(res.freed || 0), 'success', 2200);
+        else U.toast('缓存上限已设为 ' + (res.limitMB > 0 ? res.limitMB + ' MB' : '不限制'), 'success', 1800);
         return;
       }
       if (act === 'open-userdata') {

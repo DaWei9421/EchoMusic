@@ -237,6 +237,11 @@ public class OnlineApi {
     public static JSONArray neteaseSearch(String kw, int limit, int offset) throws Exception {
         String url = "https://music.163.com/api/cloudsearch/pc?s=" + enc(kw) + "&type=1&limit=" + limit + "&offset=" + offset;
         JSONObject j = wrapObj(get(url, "https://music.163.com/"));
+        int wyCode = j.optInt("code", 0);
+        if (wyCode != 0 && wyCode != 200) {
+            if (wyCode == -462) throw new Exception("网易云搜索触发安全验证（-462），该源暂时不可用");
+            throw new Exception("网易云搜索接口返回异常（code=" + wyCode + "）");
+        }
         JSONObject result = j.optJSONObject("result");
         JSONArray songs = result != null ? result.optJSONArray("songs") : null;
         List<JSONObject> out = new ArrayList<>();

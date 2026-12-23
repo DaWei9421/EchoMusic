@@ -63,6 +63,11 @@ async function neteaseSearch(keyword, limit = 30, offset = 0) {
   } catch (e) {
     throw new Error('在线搜索失败（网络不可用或接口受限）：' + e.message);
   }
+  if (data && data.code != null && Number(data.code) !== 200) {
+    const code = Number(data.code);
+    if (code === -462) throw new Error('网易云搜索触发安全验证（-462），该源暂时不可用');
+    throw new Error('网易云搜索接口返回异常（code=' + code + '）');
+  }
   const songs = (data && data.result && data.result.songs) || [];
   return songs.map(s => {
     const artist = (s.ar || []).map(a => a.name).filter(Boolean).join(' / ') || '未知歌手';

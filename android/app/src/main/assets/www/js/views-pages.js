@@ -306,7 +306,10 @@
 
   async function recoSearch(platform, keyword, limit) {
     try {
-      const res = await window.echoAPI.invoke('sources:search', { platform, keyword, limit: limit || 50 });
+      const payload = { platform, keyword, limit: limit || 50 };
+      const res = (window.EchoNetEase && EchoNetEase.searchSongs)
+        ? await EchoNetEase.searchSongs(payload)
+        : await window.echoAPI.invoke('sources:search', payload);
       return res && res.ok && Array.isArray(res.list) ? res.list : [];
     } catch (e) { return []; }
   }
@@ -379,17 +382,13 @@
 
   /* ============ 发现页 ============ */
   V.pages.discover = async function (el, params, my) {
-    if (!V.demoCache) {
-      el.innerHTML = '<div class="view-inner"><div class="loading-box"><div class="spinner"></div><span>正在准备内容…</span></div></div>';
-    }
-    const [demo, sources] = await Promise.all([V.loadDemo(), V.getSources(true)]);
     if (my !== V.token) return;
+    const demo = [];
     const playing = P.isPlaying();
     const heartOn = P.isHeartMode();
-    const enabledSrc = sources.filter(r => r.enabled && r.loaded).length;
+    const likedList = likedDisplayList();
     const cards = [
-      { pl: 'demo', name: '示例精选 · Music 电台', meta: '离线示例音源', count: demo.length, cover: demo[0] ? U.trackCover(demo[0]) : '', icon: 'disc', bg: 'linear-gradient(140deg,#ff7a6b,#ec4141)' },
-      { pl: 'liked', name: '我喜欢的音乐', meta: likedRemoteActive() ? '网易云同步' : '我的收藏', count: likedDisplayList().length, cover: likedDisplayList()[0] ? U.trackCover(likedDisplayList()[0]) : '', icon: 'heart-fill', bg: 'linear-gradient(140deg,#ff8a9b,#e0356b)' },
+      { pl: 'liked', name: '我喜欢的音乐', meta: likedRemoteActive() ? '网易云同步' : '我的收藏', count: likedList.length, cover: likedList[0] ? U.trackCover(likedList[0]) : '', icon: 'heart-fill', bg: 'linear-gradient(140deg,#ff8a9b,#e0356b)' },
       { pl: 'recent', name: '最近播放', meta: '播放记录', count: S.recent.length, cover: S.recent[0] ? U.trackCover(S.recent[0]) : '', icon: 'clock', bg: 'linear-gradient(140deg,#7aa2ff,#4a5cf0)' },
       { pl: 'local', name: '本地音乐', meta: '我的本地曲库', count: S.localTracks.length + S.downloads.length, cover: '', icon: 'folder', bg: 'linear-gradient(140deg,#5fd39a,#1c8a5b)' },
     ];
@@ -407,16 +406,6 @@
       '</div>'
     ).join('');
 
-    const duoHtml = demo.map((t, i) => {
-      const liked = St.isLiked(t.key);
-      return '<div class="duo-item' + (P.getCurrent() && P.getCurrent().key === t.key ? ' active' : '') + '" data-key="' + esc(t.key) + '" data-idx="' + i + '">' +
-        '<div class="duo-cover"><img src="' + esc(U.trackCover(t)) + '" alt="" draggable="false" loading="lazy"><span class="duo-play">' + icon('play') + '</span></div>' +
-        '<div class="duo-info"><div class="duo-name">' + esc(t.name) + '</div><div class="duo-artist">' + esc(t.artist) + (t.album ? ' · ' + esc(t.album) : '') + '</div></div>' +
-        '<span class="duo-dur">' + (t.duration ? U.fmtTime(t.duration) : '--:--') + '</span>' +
-        '<button class="icon-btn like-btn' + (liked ? ' liked' : '') + '" title="' + (liked ? '取消喜欢' : '喜欢') + '">' + icon(liked ? 'heart-fill' : 'heart') + '</button>' +
-      '</div>';
-    }).join('');
-
     const heartLabel = heartOn ? '心动模式已开启' : '开启心动模式';
 
     el.innerHTML =
@@ -425,7 +414,6 @@
           '<div class="hero-text">' +
             '<div class="hero-kicker">Music · 推荐音乐</div>' +
             '<h1 class="hero-title">懂你的听歌口味，也带你发现新声音</h1>' +
-            '<p class="hero-desc">四种推荐方式：猜你喜欢（按听歌爱好）、随机推荐、全网实时、榜单推荐；开启「心动模式」后，歌曲播完会自动衔接网易云心动推荐（需登录网易云账号）。</p>' +
             '<div class="hero-actions">' +
               '<button class="btn lg white" data-action="go-reco">' + icon('spark') + '开始猜你喜欢</button>' +
               '<button class="btn lg glass' + (heartOn ? ' on' : '') + '" data-action="toggle-heart" data-heart-toggle>' + icon('heart-pulse') + '<span data-heart-label>' + heartLabel + '</span></button>' +
@@ -446,29 +434,17 @@
           }).join('') + '</div>' +
           '<div class="disc-panel" id="disc-panel" hidden></div>' +
         '</section>' +
+        '<section class="section" id="pl-section">' +
+          '<div class="section-head"><h2 class="section-title">' + icon('playlist') + '推荐歌单</h2></div>' +
+          '<div class="pl-grid">' + cardHtml + '</div>' +
+        '</section>' +
         '<section class="section" id="reco-section">' +
-          '<div class="section-head"><h2 class="section-title">' + icon('spark') + '推荐音乐</h2>' +
-            '<span class="section-more" data-action="go-sources">已启用音源 ' + enabledSrc + ' 个' + icon('right') + '</span></div>' +
+          '<div class="section-head"><h2 class="section-title">' + icon('spark') + '推荐音乐</h2></div>' +
           '<div class="reco-tabs" id="reco-tabs">' + RECO_TABS.map(t =>
             '<button class="reco-tab" data-tab="' + t.id + '">' + icon(t.icon) + esc(t.label) + '</button>').join('') + '</div>' +
           '<div class="reco-desc" id="reco-desc"></div>' +
           '<div class="reco-tools" id="reco-tools"></div>' +
           '<div class="reco-body" id="reco-body"><div class="loading-box"><div class="spinner"></div><span>正在准备推荐…</span></div></div>' +
-        '</section>' +
-        '<div class="heart-banner' + (heartOn ? ' on' : '') + '" id="heart-banner" data-heart-toggle>' +
-          '<div class="heart-banner-ic">' + icon('heart-pulse') + '</div>' +
-          '<div class="heart-banner-text"><strong>心动模式</strong><span>纯网易云心动推荐：需先登录网易云账号，开启后每首歌播完会自动衔接网易云心动推荐的下一首（单曲循环时仍保持单曲循环）；推荐会随播放不断往后滚动且同一会话内不重复，取不到新歌时保持当前播放继续等下一轮，不会中断心动模式。也可以点底部播放栏的「心动」按钮随时开关。</span></div>' +
-          '<button class="btn primary" data-action="toggle-heart"><span data-heart-label>' + heartLabel + '</span></button>' +
-        '</div>' +
-        '<section class="section">' +
-          '<div class="section-head"><h2 class="section-title">' + icon('playlist') + '推荐歌单</h2>' +
-            '<span class="section-more" data-action="go-sources">已启用音源 ' + enabledSrc + ' 个' + icon('right') + '</span></div>' +
-          '<div class="pl-grid">' + cardHtml + '</div>' +
-        '</section>' +
-        '<section class="section">' +
-          '<div class="section-head"><h2 class="section-title">' + icon('spark') + '最新音乐 · 示例音源</h2>' +
-            '<span class="section-more" data-action="play-demo">播放全部' + icon('right') + '</span></div>' +
-          (demo.length ? '<div class="duo-grid">' + duoHtml + '</div>' : V.emptyHtml('music', '示例音源暂无歌曲', '前往「自定义源」检查示例音源是否已启用')) +
         '</section>' +
       '</div>';
 
@@ -838,6 +814,9 @@
       const rec = (V.sourcesCache || []).find(r => r.id === res.sourceId);
       return '音源：' + (rec ? rec.name : (res.sourceId || '自定义源'));
     }
+    if (res.mode === 'netease') {
+      return '来源：网易云网页检索（匿名会话）';
+    }
     if (res.mode === 'online' || res.mode === 'search' || !res.mode) {
       const disp = res.fallback || basePlat;
       const rec = (V.sourcesCache || []).find(r => r.enabled && r.platforms && r.platforms[disp]);
@@ -1012,7 +991,9 @@
       if (state.sourceId) payload.preferSourceId = state.sourceId;
       if (state.seen.size) payload.excludeKeys = Array.from(state.seen).slice(0, 1500);
       try {
-        const res = await window.echoAPI.invoke('sources:search', payload);
+        const res = (window.EchoNetEase && EchoNetEase.searchSongs)
+          ? await EchoNetEase.searchSongs(payload)
+          : await window.echoAPI.invoke('sources:search', payload);
         return res || { ok: false, error: '搜索失败，请稍后重试', list: [] };
       } catch (e) {
         return { ok: false, error: (e && e.message) || String(e), list: [] };
@@ -1232,7 +1213,9 @@
       const payload = { platform: plat, keyword: name, limit: PAGE_SIZE, page };
       if (preferSourceId) payload.preferSourceId = preferSourceId;
       try {
-        const res = await window.echoAPI.invoke('sources:search', payload);
+        const res = (window.EchoNetEase && EchoNetEase.searchSongs)
+          ? await EchoNetEase.searchSongs(payload)
+          : await window.echoAPI.invoke('sources:search', payload);
         return res || { ok: false, error: '搜索失败，请稍后重试', list: [] };
       } catch (e) {
         return { ok: false, error: (e && e.message) || String(e), list: [] };
