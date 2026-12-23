@@ -348,7 +348,7 @@
     const heartBtn = $('#pb-heart');
     if (heartBtn) {
       heartBtn.classList.toggle('active', heartOn);
-      heartBtn.title = heartOn ? '心动模式已开启（点击关闭）' : '心动模式：喜欢的歌与相似推荐交替播放';
+      heartBtn.title = heartOn ? '心动模式已开启（点击关闭）' : '心动模式：网易云心动推荐（需登录网易云账号）';
       heartBtn.innerHTML = icon(heartOn ? 'heart-fill' : 'heart-pulse');
     }
     document.querySelectorAll('[data-heart-label]').forEach(n => { n.textContent = heartOn ? '心动模式已开启' : '开启心动模式'; });

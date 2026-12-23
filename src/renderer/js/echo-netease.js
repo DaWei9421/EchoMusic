@@ -678,16 +678,22 @@
     if (!isLoggedIn()) return { ok: false, needLogin: true, error: '尚未登录网易云账号', tracks: [] };
     const seed = opts.songId != null ? opts.songId : opts.id;
     if (seed == null || seed === '') return { ok: false, error: '缺少种子歌曲', tracks: [] };
+    const startSeed = opts.startMusicId != null ? opts.startMusicId : (opts.startId != null ? opts.startId : seed);
+    const count = Math.max(1, Math.min(20, Math.floor(Number(opts.count) || 10)));
     try {
       const pid = await getPlaylistId();
-      const numSeed = Number(seed);
-      const safeSeed = Number.isFinite(numSeed) && String(numSeed) === String(seed).trim() ? numSeed : seed;
+      const toParamId = v => {
+        const n = Number(v);
+        return Number.isFinite(n) && String(n) === String(v).trim() ? n : v;
+      };
+      const safeSeed = toParamId(seed);
+      const safeStart = toParamId(startSeed);
       const r = await request('playmode/intelligence/list', {
         songId: safeSeed,
         type: 'fromPlayOne',
         playlistId: pid ? Number(pid) : 0,
-        startMusicId: safeSeed,
-        count: 1,
+        startMusicId: safeStart,
+        count: count,
       });
       const j = r.json || {};
       const code = Number(j.code);
@@ -700,14 +706,22 @@
         return { ok: false, needLogin: true, error: '网易云登录状态已失效，请重新扫码登录', tracks: [] };
       }
       if (code !== 200) {
-        if (code === -462) return { ok: false, error: '网易云接口触发网络风控（-462），已回退本地推荐', tracks: [] };
+        if (code === -462) return { ok: false, error: '网易云接口触发网络风控（-462），请稍后再试', tracks: [] };
         return { ok: false, error: j.message || j.msg || ('心动接口返回异常（code=' + j.code + '）'), tracks: [] };
       }
       const rawList = Array.isArray(j.data) ? j.data : (Array.isArray(j.songs) ? j.songs : (Array.isArray(j.recommend) ? j.recommend : []));
       let songs = rawList.map(normalizeSong).filter(Boolean);
-      // 去重
+      // 按 ID 与「歌名 + 主歌手」去重，避免同曲不同版本重复出现
       const seen = {};
-      songs = songs.filter(s => { if (seen[s.id]) return false; seen[s.id] = true; return true; });
+      const seenNames = {};
+      songs = songs.filter(s => {
+        if (seen[s.id]) return false;
+        const nk = (String(s.name || '') + '|' + String(s.artist || '').split(' / ')[0]).toLowerCase().replace(/\s+/g, '');
+        if (nk && seenNames[nk]) return false;
+        seen[s.id] = true;
+        if (nk) seenNames[nk] = true;
+        return true;
+      });
       if (!songs.length) return { ok: true, tracks: [], source: 'netease' };
       songs = await fillSongDetails(songs);
       return { ok: true, tracks: songs.map(toTrack), source: 'netease' };

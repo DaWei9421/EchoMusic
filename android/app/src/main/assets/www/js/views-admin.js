@@ -111,7 +111,7 @@
         : '<div style="width:38px;height:38px;border-radius:50%;background:var(--bg-3,#eee);display:flex;align-items:center;justify-content:center;flex:none;color:var(--text-2)">' + icon('music') + '</div>';
       const name = p.nickname || '已登录网易云';
       const pid = st.pid ? String(st.pid) : '';
-      const desc = '网易云账号已连接' + (p.uid ? '（UID ' + p.uid + '）' : '') + '，心动模式将优先使用网易云心动推荐';
+      const desc = '网易云账号已连接' + (p.uid ? '（UID ' + p.uid + '）' : '') + '，心动模式使用网易云心动推荐';
       const pidLine = pid
         ? '「我喜欢的音乐」歌单 ID：<b style="color:var(--text-1,inherit)">' + esc(pid) + '</b>'
         : '「我喜欢的音乐」歌单 ID：尚未获取（点击右侧「刷新资料」或在心动模式下自动获取）';
@@ -123,8 +123,8 @@
     }
     const label = st.invalid ? '网易云登录已失效' : '未登录网易云账号';
     const desc = st.invalid
-      ? '登录凭据已过期，请重新扫码登录；失效期间心动模式会回退为本地推荐'
-      : '扫码登录后，心动模式将优先使用网易云心动推荐接口；未登录或接口不可用时自动回退为本地推荐';
+      ? '登录凭据已过期，请重新扫码登录；失效期间无法使用心动模式'
+      : '扫码登录后可使用网易云心动模式（纯网易云心动推荐）；未登录或接口不可用时无法开启或会自动回到普通播放';
     return '<div class="set-row-label">' + esc(label) + '</div><div class="set-row-desc">' + esc(desc) + '</div>';
   }
 
@@ -659,7 +659,7 @@
       }
       if (act === 'netease-logout') {
         if (!window.EchoNetEase) return;
-        const ok = await U.confirmDialog({ title: '退出网易云登录', message: '退出后将无法使用网易云心动推荐，心动模式会回退为本地推荐。确定退出登录吗？', okText: '退出登录', cancelText: '取消', danger: true, icon: 'warn' });
+        const ok = await U.confirmDialog({ title: '退出网易云登录', message: '退出后将无法使用心动模式（纯网易云心动推荐）。确定退出登录吗？', okText: '退出登录', cancelText: '取消', danger: true, icon: 'warn' });
         if (!ok) return;
         await window.EchoNetEase.logout();
         S.wyLiked = []; S.wyLikedAt = 0; S.wyLikedPid = ''; S.wyTotal = 0;

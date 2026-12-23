@@ -409,7 +409,7 @@
           '<div class="hero-text">' +
             '<div class="hero-kicker">Music · 推荐音乐</div>' +
             '<h1 class="hero-title">懂你的听歌口味，也带你发现新声音</h1>' +
-            '<p class="hero-desc">四种推荐方式：猜你喜欢（按听歌爱好）、随机推荐、全网实时、榜单推荐；开启「心动模式」后，歌曲播完会自动衔接你喜欢的歌与相似推荐，并交替播放。</p>' +
+            '<p class="hero-desc">四种推荐方式：猜你喜欢（按听歌爱好）、随机推荐、全网实时、榜单推荐；开启「心动模式」后，歌曲播完会自动衔接网易云心动推荐（需登录网易云账号）。</p>' +
             '<div class="hero-actions">' +
               '<button class="btn lg white" data-action="go-reco">' + icon('spark') + '开始猜你喜欢</button>' +
               '<button class="btn lg glass' + (heartOn ? ' on' : '') + '" data-action="toggle-heart" data-heart-toggle>' + icon('heart-pulse') + '<span data-heart-label>' + heartLabel + '</span></button>' +
@@ -428,7 +428,7 @@
         '</section>' +
         '<div class="heart-banner' + (heartOn ? ' on' : '') + '" id="heart-banner" data-heart-toggle>' +
           '<div class="heart-banner-ic">' + icon('heart-pulse') + '</div>' +
-          '<div class="heart-banner-text"><strong>心动模式</strong><span>开启后，每首歌播完会自动衔接下一首：你喜欢的歌与和当前歌曲相似的推荐交替出现（单曲循环时仍保持单曲循环）。也可以点底部播放栏的「心动」按钮随时开关。</span></div>' +
+          '<div class="heart-banner-text"><strong>心动模式</strong><span>纯网易云心动推荐：需先登录网易云账号，开启后每首歌播完会自动衔接网易云心动推荐的下一首（单曲循环时仍保持单曲循环）；未登录或接口不可用时不会开启或会自动回到普通播放。也可以点底部播放栏的「心动」按钮随时开关。</span></div>' +
           '<button class="btn primary" data-action="toggle-heart"><span data-heart-label>' + heartLabel + '</span></button>' +
         '</div>' +
         '<section class="section">' +
