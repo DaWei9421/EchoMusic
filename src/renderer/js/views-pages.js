@@ -167,6 +167,22 @@
   ];
   const RECO_PLATFORMS = ['tx', 'kw', 'kg', 'wy', 'mg'];
   const RECO_STYLES = ['华语流行', '经典老歌', '民谣', '摇滚', '说唱', '电子', 'R&B', '粤语经典', '日系', '欧美流行', '轻音乐', '古风'];
+  // 发现页顶部推荐卡片：流派 / 歌手 / 曲风
+  const DISC_CARDS = {
+    genre: {
+      label: '流派推荐', icon: 'disc', sub: '流行 · 摇滚 · 民谣 · 说唱',
+      items: ['华语流行', '经典老歌', '摇滚', '民谣', '说唱', '电子', 'R&B', '轻音乐', '古风', '粤语经典', '欧美流行', '日系', '爵士', '金属'],
+    },
+    artist: {
+      label: '歌手推荐', icon: 'music', sub: '热门歌手 · 直达歌手页',
+      items: ['周杰伦', '陈奕迅', '林俊杰', '邓紫棋', '薛之谦', '李荣浩', '毛不易', '周深', '五月天', '告五人', '许嵩', '孙燕姿', '王菲', '陶喆', '林宥嘉', '邓丽君'],
+    },
+    style: {
+      label: '曲风推荐', icon: 'spark', sub: '治愈 · 伤感 · 深夜 · 怀旧',
+      items: ['治愈', '伤感', '怀旧', '浪漫', '安静', '深夜', '清新', '快乐', '孤独', '运动', '思念', '青春', '温暖', '放松'],
+    },
+  };
+  const DISC_CARD_ORDER = ['genre', 'artist', 'style'];
   const RECO_STORE_KEY = 'music.reco.v1';
   const RECO_CACHE_VER = 2;
   const RECO_TTL = { taste: 2 * 3600 * 1000, random: 24 * 3600 * 1000, live: 10 * 60 * 1000, chart: 30 * 60 * 1000 };
@@ -417,6 +433,19 @@
           '</div>' +
           '<div class="hero-art' + (playing ? ' playing' : '') + '"><div class="hero-vinyl"></div><div class="hero-note">' + icon('music') + '</div></div>' +
         '</section>' +
+        '<section class="section" id="disc-section">' +
+          '<div class="section-head"><h2 class="section-title">' + icon('spark') + '发现灵感</h2>' +
+            '<span class="section-more">按流派 / 歌手 / 曲风快速发现</span></div>' +
+          '<div class="disc-card-grid">' + DISC_CARD_ORDER.map(k => {
+            const c = DISC_CARDS[k];
+            return '<button class="disc-card dc-' + k + '" type="button" data-disc-card="' + k + '">' +
+              '<span class="disc-card-ic">' + icon(c.icon) + '</span>' +
+              '<span class="disc-card-text"><strong>' + esc(c.label) + '</strong><em>' + esc(c.sub) + '</em></span>' +
+              '<span class="disc-card-go">' + icon('right') + '</span>' +
+            '</button>';
+          }).join('') + '</div>' +
+          '<div class="disc-panel" id="disc-panel" hidden></div>' +
+        '</section>' +
         '<section class="section" id="reco-section">' +
           '<div class="section-head"><h2 class="section-title">' + icon('spark') + '推荐音乐</h2>' +
             '<span class="section-more" data-action="go-sources">已启用音源 ' + enabledSrc + ' 个' + icon('right') + '</span></div>' +
@@ -448,6 +477,44 @@
     const recoTools = el.querySelector('#reco-tools');
     const recoBody = el.querySelector('#reco-body');
     let recoTok = 0;
+    let discCard = '';
+
+    function discPlatform() { return (V.search && V.search.platform) || S.settings.searchPlatform || 'wy'; }
+
+    function paintDiscPanel() {
+      const panel = el.querySelector('#disc-panel');
+      if (!panel) return;
+      el.querySelectorAll('[data-disc-card]').forEach(b => b.classList.toggle('active', b.dataset.discCard === discCard));
+      if (!discCard || !DISC_CARDS[discCard]) {
+        panel.hidden = true;
+        panel.innerHTML = '';
+        return;
+      }
+      const cfg = DISC_CARDS[discCard];
+      let items = cfg.items.slice();
+      if (discCard === 'artist') {
+        // 把用户常听歌手排到前面
+        try {
+          tasteSeeds().filter(s => s.kind === 'artist' && s.artist).forEach(s => {
+            if (items.indexOf(s.artist) < 0) items.unshift(s.artist);
+          });
+        } catch (e) { /* ignore */ }
+      }
+      panel.hidden = false;
+      panel.innerHTML =
+        '<div class="disc-panel-head"><strong>' + esc(cfg.label) + '</strong>' +
+          '<span>' + (discCard === 'artist' ? '点击进入歌手页' : '点击查看对应歌曲') + '</span>' +
+          '<button class="disc-panel-close" type="button" data-disc-close="1" title="收起">' + icon('close') + '</button></div>' +
+        '<div class="disc-chips">' + items.map(x =>
+          '<button class="disc-chip" type="button" data-disc-item="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
+    }
+
+    function openDiscItem(value) {
+      const v = String(value || '').trim();
+      if (!v) return;
+      if (discCard === 'artist') E.app.navigate({ name: 'artist', params: { name: v, platform: discPlatform() } });
+      else E.app.search(v, discPlatform());
+    }
 
     function recoSig() { return S.liked.length + ':' + S.recent.length; }
     function recoTabMeta() { return RECO_TABS.find(t => t.id === reco.tab) || RECO_TABS[0]; }
@@ -624,6 +691,17 @@
     }
 
     root.addEventListener('click', e => {
+      const discCardBtn = e.target.closest('[data-disc-card]');
+      if (discCardBtn) {
+        const k = discCardBtn.dataset.discCard;
+        discCard = discCard === k ? '' : k;
+        paintDiscPanel();
+        return;
+      }
+      const discClose = e.target.closest('[data-disc-close]');
+      if (discClose) { discCard = ''; paintDiscPanel(); return; }
+      const discItem = e.target.closest('[data-disc-item]');
+      if (discItem) { openDiscItem(discItem.dataset.discItem); return; }
       const tabBtn = e.target.closest('.reco-tab');
       if (tabBtn) {
         if (reco.tab !== tabBtn.dataset.tab) { reco.tab = tabBtn.dataset.tab; recoPersist(); paintRecoHead(); loadReco(false); }

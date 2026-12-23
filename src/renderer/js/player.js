@@ -34,9 +34,16 @@
   let heartAdvancing = null;        // 心动模式切歌任务（避免快速滑动并发取歌）
   let heartSeenKeys = new Set();    // 本次心动会话已推荐过的歌曲 key（严格去重）
   let heartSeenNames = new Set();   // 本次心动会话已推荐过的「歌名 + 主歌手」
-  let heartSeedId = '';             // 心动模式滚动种子（每批推进，避免反复返回同一批）
+  let heartSeedId = '';             // 当前心动请求的起始种子（跟随正在播放的歌曲）
   let heartStartToken = 0;          // 开启心动模式后自动起播的竞态令牌
   const heartSeedCache = new Map(); // 非网易云歌曲 -> 网易云歌曲 ID 缓存
+  // 心动模式已播/已推荐历史（跨会话持久化，避免反复推荐听过的歌）
+  const HEART_HISTORY_KEY = 'echo.heart.history.v2';
+  const HEART_HISTORY_MAX = 400;
+  let heartHistoryKeys = new Set();
+  let heartHistoryNames = new Set();
+  let heartHistoryLoaded = false;
+  const prefetchingKeys = new Set(); // 正在预解析播放地址的曲目 key
   let failStreak = 0, failTimer = null, prewarmedKey = '', lastTickAt = 0;
   let failTriedKey = '', failTried = new Set(); // 当前曲目已失败（已排除）的音源 id
   let activeSourceId = '', activeSourceName = ''; // 当前播放链接对应的音源
@@ -100,7 +107,15 @@
     St.save();
     if (S.settings.heartMode) prewarmHeart();
 
-    let url = track.url;
+    let url = track.url || track._preUrl || '';
+    if (!track.url && url) {
+      // 使用后台预解析好的播放地址，切歌时无需再等待解析
+      track.url = url;
+      track._srcId = track._preSrcId || '';
+      track._srcName = track._preSrcName || '';
+      activeSourceId = track._srcId; activeSourceName = track._srcName;
+    }
+    delete track._preUrl; delete track._preSrcId; delete track._preSrcName;
     try {
       if (!url) {
         emit('stage', { text: '正在解析音源…', track: track });
@@ -129,6 +144,36 @@
     try { audio.load(); } catch (e) { /* ignore */ }
     if (autoplay !== false) resume();
     else { loading = false; emit('state'); }
+    prefetchUpcoming();
+  }
+
+  // 后台预解析某首歌的播放地址（只缓存地址，不改变队列与播放状态）
+  function prefetchTrackUrl(track) {
+    if (!track || !track.key || track.url || track._preUrl || prefetchingKeys.has(track.key)) return;
+    const key = track.key;
+    prefetchingKeys.add(key);
+    try {
+      Promise.resolve(window.echoAPI.invoke('sources:resolveUrl', {
+        platform: track.source, info: track.info || { id: track.id, songmid: track.id }, quality: quality(), exclude: [],
+      })).then(res => {
+        if (res && res.ok && res.url) {
+          track._preUrl = res.url;
+          track._preSrcId = res.sourceId || '';
+          track._preSrcName = res.sourceName || '';
+        }
+      }).catch(() => {}).finally(() => prefetchingKeys.delete(key));
+    } catch (e) { prefetchingKeys.delete(key); }
+  }
+
+  // 预解析「下一首」的播放地址：心动模式优先下一首推荐，否则取队列下一首
+  function prefetchUpcoming() {
+    if (!current) return;
+    if (isHeartMode() && heartBatch.length) {
+      prefetchTrackUrl(heartBatch[0]);
+      return;
+    }
+    const next = S.queue[S.currentIndex + 1];
+    if (next && next.key !== current.key) prefetchTrackUrl(next);
   }
 
   /**
@@ -248,9 +293,9 @@
   }
 
   /* ---------- 心动模式：纯网易云心动推荐（需登录网易云账号） ---------- */
-  const HEART_REQ_COUNT = 10;     // 单次向网易云请求的推荐数量
-  const HEART_BATCH_TARGET = 6;   // 库存低于该值时后台补货，保证滑动顺滑
-  const HEART_BATCH_MAX = 30;     // 内存中最多缓存的推荐数量
+  const HEART_REQ_COUNT = 20;     // 单次向网易云请求的推荐数量（接口通常返回整池候选，过滤已听后仍有充足余量）
+  const HEART_BATCH_TARGET = 12;  // 库存低于该值时后台补货，保证滑动顺滑
+  const HEART_BATCH_MAX = 60;     // 内存中最多缓存的推荐数量
 
   function isHeartMode() { return !!S.settings.heartMode; }
 
@@ -272,25 +317,70 @@
     heartSeenNames.add(heartNameKey(t));
   }
 
-  function heartSeen(t) {
-    if (!t) return true;
-    if (t.key && heartSeenKeys.has(t.key)) return true;
-    return heartSeenNames.has(heartNameKey(t));
+  /* ---------- 心动历史持久化：跨会话排除已听/已推荐歌曲 ---------- */
+  function loadHeartHistory() {
+    if (heartHistoryLoaded) return;
+    heartHistoryLoaded = true;
+    try {
+      const raw = localStorage.getItem(HEART_HISTORY_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d && Array.isArray(d.keys)) d.keys.forEach(k => { if (k) heartHistoryKeys.add(String(k)); });
+      if (d && Array.isArray(d.names)) d.names.forEach(n => { if (n) heartHistoryNames.add(String(n)); });
+    } catch (e) { /* ignore */ }
   }
 
-  // 保留首位（网易云排序最相关的一首），其余轻微打乱，兼顾推荐准确与新鲜感
-  function arrangeHeartBatch(list) {
-    if (!Array.isArray(list) || list.length <= 2) return list;
-    const head = list[0];
-    const rest = list.slice(1);
-    for (let i = rest.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = rest[i]; rest[i] = rest[j]; rest[j] = tmp;
-    }
-    return [head].concat(rest);
+  function persistHeartHistory() {
+    try {
+      const keys = Array.from(heartHistoryKeys).slice(-HEART_HISTORY_MAX);
+      const names = Array.from(heartHistoryNames).slice(-HEART_HISTORY_MAX);
+      localStorage.setItem(HEART_HISTORY_KEY, JSON.stringify({ keys: keys, names: names }));
+    } catch (e) { /* ignore */ }
   }
 
-  // 备用网易云种子：当前种子取不到新歌时，从喜欢/最近里换一首网易云歌曲继续请求
+  function rememberHeartHistory(t) {
+    if (!t) return;
+    loadHeartHistory();
+    let changed = false;
+    if (t.key && !heartHistoryKeys.has(t.key)) { heartHistoryKeys.add(t.key); changed = true; }
+    const nk = heartNameKey(t);
+    if (nk && !heartHistoryNames.has(nk)) { heartHistoryNames.add(nk); changed = true; }
+    if (heartHistoryKeys.size > HEART_HISTORY_MAX) heartHistoryKeys = new Set(Array.from(heartHistoryKeys).slice(-HEART_HISTORY_MAX));
+    if (heartHistoryNames.size > HEART_HISTORY_MAX) heartHistoryNames = new Set(Array.from(heartHistoryNames).slice(-HEART_HISTORY_MAX));
+    if (changed) persistHeartHistory();
+  }
+
+  // 心动推荐排除集合：当前歌曲 + 播放队列 + 最近播放 + 喜欢 + 不喜欢 + 本次会话已推荐 + 历史已推荐
+  function heartExclusionSets(track) {
+    loadHeartHistory();
+    const keys = new Set();
+    const names = new Set();
+    const add = t => {
+      if (!t) return;
+      if (t.key) keys.add(t.key);
+      const nk = heartNameKey(t);
+      if (nk) names.add(nk);
+    };
+    add(track);
+    S.queue.forEach(add);
+    S.recent.forEach(add);
+    S.liked.forEach(add);
+    S.wyLiked.forEach(add);
+    S.disliked.forEach(k => { if (k) keys.add(k); });
+    heartSeenKeys.forEach(k => keys.add(k));
+    heartSeenNames.forEach(n => names.add(n));
+    heartHistoryKeys.forEach(k => keys.add(k));
+    heartHistoryNames.forEach(n => names.add(n));
+    return { keys: keys, names: names };
+  }
+
+  function isHeartExcluded(t, ex) {
+    if (!t || !t.key) return true;
+    if (ex.keys.has(t.key)) return true;
+    return ex.names.has(heartNameKey(t));
+  }
+
+  // 备用网易云种子：当前歌曲取不到新歌时，从喜欢/最近里挑几首继续请求
   function pickSpareHeartSeeds(exceptId) {
     const pool = [];
     if (Array.isArray(S.wyLiked)) pool.push(...S.wyLiked);
@@ -301,14 +391,13 @@
       const id = heartNeteaseId(t);
       if (!id || id === exceptId) return;
       if (out.indexOf(id) >= 0) return;
-      if (heartSeen(t)) return;
       out.push(id);
     });
     for (let i = out.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = out[i]; out[i] = out[j]; out[j] = tmp;
     }
-    return out.slice(0, 3);
+    return out.slice(0, 4);
   }
 
   // 解析当前曲目对应的网易云歌曲 ID：网易云曲目直接使用；其他平台仅接受「歌名 + 歌手」严格匹配
@@ -354,8 +443,9 @@
   }
 
   /**
-   * 从网易云心动接口取一批新推荐：
-   * 先按「当前歌曲 + 滚动种子」取；取不到新歌时依次换起点/备用种子重试，全程不提示失败、不退出心动模式。
+   * 从网易云取一批新推荐：
+   * 以正在播放的歌曲作为心动种子（保持准确），本地按历史/最近/喜欢/队列严格去重；
+   * 心动接口候选不足时用网易云每日推荐 / 推荐新音乐补充新鲜度，全程不提示失败、不退出心动模式。
    */
   async function buildHeartBatch(track) {
     if (!track) return [];
@@ -363,7 +453,7 @@
     try { seedId = await resolveNeteaseSeed(track); } catch (e) { seedId = ''; }
     if (!seedId) return [];
     if (!heartSeedId) heartSeedId = seedId;
-    // 尝试顺序：滚动种子 -> 当前歌曲 -> 备用网易云种子
+    const ex = heartExclusionSets(track);
     const starts = [];
     const pushStart = (songId, startId) => {
       if (!songId || !startId) return;
@@ -371,31 +461,46 @@
       if (starts.some(x => x.sig === sig)) return;
       starts.push({ sig: sig, songId: songId, startId: startId });
     };
-    pushStart(seedId, heartSeedId);
+    pushStart(seedId, heartSeedId || seedId);
     pushStart(seedId, seedId);
     pickSpareHeartSeeds(seedId).forEach(id => pushStart(id, id));
 
-    for (let i = 0; i < starts.length; i++) {
+    const fresh = [];
+    let needLogin = false;
+    const take = t => {
+      if (!t || fresh.length >= HEART_BATCH_MAX) return false;
+      if (isHeartExcluded(t, ex)) return false;
+      ex.keys.add(t.key); ex.names.add(heartNameKey(t));
+      markHeartSeen(t);
+      fresh.push(t);
+      return true;
+    };
+
+    // 先走网易云心动接口，够一批新鲜候选就停止请求
+    for (let i = 0; i < starts.length && fresh.length < 6; i++) {
       const at = starts[i];
       const r = await requestHeartTracks(at.songId, at.startId);
-      if (r.needLogin) return [];
-      if (r.fatal) return [];
-      const fresh = [];
-      (r.tracks || []).forEach(t => {
-        if (!t || !t.key) return;
-        if (t.key === track.key) return;
-        if (S.disliked.includes(t.key)) return;
-        if (heartSeen(t)) return;
-        markHeartSeen(t);
-        fresh.push(t);
-      });
-      if (!fresh.length) continue;
-      // 滚动种子：把起点推进到本批末尾，避免网易云反复返回同一批歌
-      const lastId = heartNeteaseId(fresh[fresh.length - 1]);
-      if (lastId) heartSeedId = lastId;
-      return arrangeHeartBatch(fresh).slice(0, HEART_BATCH_MAX);
+      if (r.needLogin) { needLogin = true; break; }
+      if (r.fatal) break;
+      (r.tracks || []).forEach(take);
     }
-    return [];
+    if (needLogin) return [];
+
+    // 心动接口返回的候选大多已听过：用网易云每日推荐 / 推荐新音乐补齐，保证不重复且新鲜
+    const ne = window.EchoNetEase;
+    if (fresh.length < 6 && ne && ne.dailyTracks) {
+      try {
+        const d = await ne.dailyTracks();
+        if (d && d.ok && Array.isArray(d.tracks)) d.tracks.forEach(take);
+      } catch (e) { /* ignore */ }
+    }
+    if (fresh.length < 6 && ne && ne.newSongs) {
+      try {
+        const d = await ne.newSongs(20);
+        if (d && d.ok && Array.isArray(d.tracks)) d.tracks.forEach(take);
+      } catch (e) { /* ignore */ }
+    }
+    return fresh;
   }
 
   function disableHeartModeSilently() {
@@ -412,13 +517,14 @@
 
   function prewarmHeart() {
     if (!isHeartMode() || !current || heartPending) return;
-    if (heartBatch.length >= HEART_BATCH_TARGET) return;
+    if (heartBatch.length >= HEART_BATCH_TARGET) { prefetchUpcoming(); return; }
     heartPending = buildHeartBatch(current)
       .then(batch => {
         if (!isHeartMode() || !batch || !batch.length) return;
         const haveKeys = new Set(heartBatch.map(t => t && t.key));
         const add = batch.filter(t => t && !haveKeys.has(t.key));
         if (add.length) heartBatch = heartBatch.concat(add).slice(0, HEART_BATCH_MAX);
+        prefetchUpcoming();
       })
       .catch(() => {})
       .finally(() => { heartPending = null; emit('state'); });
@@ -450,7 +556,8 @@
   // 把心动推荐插入当前曲目之后并立即播放
   function queueHeartTrack(track) {
     markHeartSeen(track);
-    // 滚动种子跟着实际播放的歌曲走，让网易云持续往后推荐
+    rememberHeartHistory(track); // 记录已播，跨会话不再重复推荐
+    // 起始种子跟随实际播放的歌曲，下一轮以这首歌为基础继续推荐
     const playedId = heartNeteaseId(track);
     if (playedId) heartSeedId = playedId;
     const q = S.queue;

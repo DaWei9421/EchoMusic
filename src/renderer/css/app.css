@@ -969,3 +969,36 @@ body.mini #pb-mini .icon{transform:rotate(180deg)}
 .upd-progress-text .icon{width:14px;height:14px;flex:none}
 .upd-progress-text.ok{color:var(--accent)}
 .upd-progress-text.err{color:#e5484d}
+
+/* 发现页顶部推荐卡片：流派 / 歌手 / 曲风 */
+.disc-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.disc-card{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);cursor:pointer;text-align:left;transition:.18s;min-width:0}
+.disc-card:hover{border-color:var(--text-3);transform:translateY(-1px)}
+.disc-card.active{border-color:var(--accent);background:var(--accent-weak)}
+.disc-card-ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--accent-weak);color:var(--accent);flex:0 0 auto}
+.disc-card-ic .icon{width:20px;height:20px}
+.disc-card-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.disc-card-text strong{font-size:15px;font-weight:700;line-height:1.25}
+.disc-card-text em{font-style:normal;font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.disc-card-go{color:var(--text-3);display:flex;flex:0 0 auto}
+.disc-card-go .icon{width:16px;height:16px}
+.disc-panel{margin-top:12px;padding:14px 16px;border-radius:16px;border:1px solid var(--border);background:var(--bg-2)}
+.disc-panel-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12.5px;color:var(--text-3)}
+.disc-panel-head strong{color:var(--text);font-size:14px}
+.disc-panel-close{margin-left:auto;width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:var(--text-3);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.disc-panel-close:hover{background:var(--bg-3);color:var(--text)}
+.disc-panel-close .icon{width:16px;height:16px}
+.disc-chips{display:flex;flex-wrap:wrap;gap:8px}
+.disc-chip{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--bg-3);color:var(--text-2);font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.disc-chip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-weak)}
+@media (max-width:760px){
+  .disc-card-grid{gap:8px}
+  .disc-card{flex-direction:column;align-items:flex-start;gap:8px;padding:12px 10px;border-radius:14px}
+  .disc-card-ic{width:34px;height:34px;border-radius:10px}
+  .disc-card-ic .icon{width:18px;height:18px}
+  .disc-card-text strong{font-size:13px}
+  .disc-card-text em{display:none}
+  .disc-card-go{display:none}
+  .disc-panel{padding:12px}
+  .disc-chip{height:30px;padding:0 12px;font-size:12.5px}
+}

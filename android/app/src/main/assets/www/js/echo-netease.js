@@ -445,13 +445,16 @@
   }
   function normalizeSong(s) {
     if (!s || typeof s !== 'object') return null;
-    const rawId = s.id != null ? s.id : (s.songId != null ? s.songId : (s.simpleSong && s.simpleSong.id));
+    // 心动接口返回的是 { id, songInfo: { id, name, ar, al, dt, ... } } 结构，需要展开 songInfo
+    const info = (s.songInfo && typeof s.songInfo === 'object') ? s.songInfo
+      : ((s.simpleSong && typeof s.simpleSong === 'object') ? s.simpleSong : s);
+    const rawId = info.id != null ? info.id : (s.id != null ? s.id : (s.songId != null ? s.songId : (s.simpleSong && s.simpleSong.id)));
     if (rawId == null) return null;
     const id = String(rawId);
-    const ar = Array.isArray(s.ar) ? s.ar : (Array.isArray(s.artists) ? s.artists : (s.simpleSong && Array.isArray(s.simpleSong.artists) ? s.simpleSong.artists : []));
-    const al = s.al || s.album || (s.simpleSong && (s.simpleSong.album || s.simpleSong.al)) || {};
-    const dt = Number(s.dt || s.duration || (s.simpleSong && (s.simpleSong.dt || s.simpleSong.duration)) || 0);
-    const name = String(s.name || (s.simpleSong && s.simpleSong.name) || '');
+    const ar = Array.isArray(info.ar) ? info.ar : (Array.isArray(info.artists) ? info.artists : []);
+    const al = info.al || info.album || {};
+    const dt = Number(info.dt || info.duration || 0);
+    const name = String(info.name || '');
     const artist = ar.map(a => (a && a.name) || '').filter(Boolean).join(' / ');
     const album = (al && al.name) || '';
     let cover = (al && al.picUrl) || '';
@@ -730,6 +733,38 @@
     }
   }
 
+  /* 网易云每日推荐（需登录）：心动模式新鲜度不足时作为补充，仍属网易云推荐体系 */
+  async function dailyTracks() {
+    await ready;
+    if (!isLoggedIn()) return { ok: false, needLogin: true, tracks: [] };
+    try {
+      const r = await request('v2/discovery/recommend/songs', {});
+      const j = r.json || {};
+      const data = j.data || j;
+      const rawList = Array.isArray(data.dailySongs) ? data.dailySongs : (Array.isArray(data.recommend) ? data.recommend : (Array.isArray(j.recommend) ? j.recommend : []));
+      let songs = rawList.map(normalizeSong).filter(Boolean);
+      songs = await fillSongDetails(songs);
+      return { ok: true, tracks: songs.map(toTrack), source: 'netease' };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || String(e), tracks: [] };
+    }
+  }
+
+  /* 网易云推荐新音乐（无需登录）：心动模式新鲜度不足时作为补充 */
+  async function newSongs(limit) {
+    await ready;
+    try {
+      const r = await request('personalized/newsong', { limit: Math.max(1, Math.min(50, Math.floor(Number(limit) || 20))) });
+      const j = r.json || {};
+      const rawList = Array.isArray(j.result) ? j.result : (Array.isArray(j.data) ? j.data : []);
+      let songs = rawList.map(x => normalizeSong((x && x.song) || x)).filter(Boolean);
+      songs = await fillSongDetails(songs);
+      return { ok: true, tracks: songs.map(toTrack), source: 'netease' };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || String(e), tracks: [] };
+    }
+  }
+
   /* ------------------------------ 扫码登录弹窗 ------------------------------ */
   function openLogin(opts) {
     opts = opts || {};
@@ -838,6 +873,8 @@
     likedTracks: likedTracks,
     likeTrack: likeTrack,
     heartTracks: heartTracks,
+    dailyTracks: dailyTracks,
+    newSongs: newSongs,
     openLogin: openLogin,
   };
 
