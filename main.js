@@ -923,6 +923,7 @@ function wySessionClear() {
 const UPDATE_REPO = 'DaWei9421/EchoMusic';
 const RELEASE_PAGE_URL = `https://github.com/${UPDATE_REPO}/releases/latest`;
 const UPDATE_API_URL = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
+const RELEASES_ATOM_URL = `https://github.com/${UPDATE_REPO}/releases.atom`;
 const HEALTH_PLATFORM_NAMES = { wy: '网易云', kw: '酷我', tx: 'QQ音乐', kg: '酷狗', mg: '咪咕' };
 const HEALTH_PLATFORMS = ['kw', 'tx', 'kg', 'mg', 'wy'];
 
@@ -952,8 +953,61 @@ async function fetchJsonWithTimeout(url, ms) {
     clearTimeout(timer);
   }
 }
+async function fetchTextWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms || 12000);
+  try {
+    const resp = await fetch(url, {
+      headers: { 'User-Agent': 'EchoMusic', Accept: 'application/atom+xml,text/html;q=0.9,*/*;q=0.8' },
+      signal: ctrl.signal,
+    });
+    if (!resp.ok) throw new Error('GitHub 返回 HTTP ' + resp.status);
+    return await resp.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function decodeHtmlText(s) {
+  return String(s || '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
+}
+function parseLatestAtomRelease(xml) {
+  const entry = (/<entry>([\s\S]*?)<\/entry>/i.exec(String(xml || '')) || [])[1];
+  if (!entry) return null;
+  const title = (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(entry) || [])[1] || '';
+  const link = (/<link[^>]*href="([^"]+)"/i.exec(entry) || [])[1] || '';
+  const updated = (/<updated>([\s\S]*?)<\/updated>/i.exec(entry) || [])[1] || '';
+  const content = (/<content[^>]*>([\s\S]*?)<\/content>/i.exec(entry) || [])[1] || '';
+  const notes = decodeHtmlText(content)
+    .replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
+    .replace(/\n{3,}/g, '\n\n').trim();
+  return { tag: decodeHtmlText(title).trim(), link: decodeHtmlText(link).trim(), updated: updated.trim(), notes };
+}
+async function checkAppUpdateViaAtom(current) {
+  const xml = await fetchTextWithTimeout(RELEASES_ATOM_URL, 12000);
+  const atom = parseLatestAtomRelease(xml);
+  if (!atom || !atom.tag) throw new Error('无法解析 GitHub Releases 信息');
+  const latest = atom.tag.replace(/^v/i, '') || current;
+  const tag = atom.tag.startsWith('v') ? atom.tag : `v${latest}`;
+  const assetName = process.platform === 'win32' ? `Music-v${latest}-win32-x64.zip` : `Music-v${latest}-android.apk`;
+  const fallbackHtml = `https://github.com/${UPDATE_REPO}/releases/tag/${tag}`;
+  return {
+    ok: true,
+    current,
+    latest,
+    hasUpdate: compareVersion(latest, current) > 0,
+    htmlUrl: atom.link || fallbackHtml,
+    downloadUrl: `https://github.com/${UPDATE_REPO}/releases/download/${tag}/${assetName}`,
+    assetName,
+    notes: String(atom.notes || '').slice(0, 1200),
+    publishedAt: atom.updated || '',
+    assets: [],
+    via: 'atom',
+  };
+}
 async function checkAppUpdate() {
   const current = app.getVersion();
+  let apiError = '';
   try {
     const data = await fetchJsonWithTimeout(UPDATE_API_URL, 10000);
     const tag = String((data && (data.tag_name || data.name)) || '').trim();
@@ -975,7 +1029,17 @@ async function checkAppUpdate() {
       assets: assets.map(a => ({ name: a.name, url: a.browser_download_url, size: a.size })),
     };
   } catch (e) {
-    return { ok: false, current, error: (e && e.message) || String(e), htmlUrl: RELEASE_PAGE_URL, downloadUrl: RELEASE_PAGE_URL };
+    apiError = (e && e.message) || String(e);
+  }
+  // GitHub API 未登录限流 60 次/小时，共享 IP 容易返回 403；回退到不限额的 Releases Atom 源
+  try {
+    return await checkAppUpdateViaAtom(current);
+  } catch (e) {
+    const atomError = (e && e.message) || String(e);
+    const msg = /403/.test(apiError)
+      ? `GitHub 接口访问受限（403），备用通道也失败：${atomError}`
+      : `获取更新失败：${apiError}；备用通道：${atomError}`;
+    return { ok: false, current, error: msg, htmlUrl: RELEASE_PAGE_URL, downloadUrl: RELEASE_PAGE_URL };
   }
 }
 async function checkSourceHealth(payload) {

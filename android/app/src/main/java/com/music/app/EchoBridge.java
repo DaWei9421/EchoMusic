@@ -54,6 +54,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPInputStream;
@@ -492,6 +494,7 @@ public class EchoBridge {
 
     private static final String RELEASE_PAGE_URL = "https://github.com/DaWei9421/EchoMusic/releases/latest";
     private static final String UPDATE_API_URL = "https://api.github.com/repos/DaWei9421/EchoMusic/releases/latest";
+    private static final String RELEASES_ATOM_URL = "https://github.com/DaWei9421/EchoMusic/releases.atom";
 
     private static String platformDisplayName(String p) {
         if ("wy".equals(p)) return "网易云";
@@ -593,16 +596,15 @@ public class EchoBridge {
         return 0;
     }
 
-    private Object appCheckUpdate() {
-        String current = VERSION;
-        JSONObject o = new JSONObject();
+    private static String httpGetText(String urlStr, String accept, int connectMs, int readMs) throws Exception {
         HttpURLConnection conn = null;
         try {
-            URL u = new URL(UPDATE_API_URL);
+            URL u = new URL(urlStr);
             conn = (HttpURLConnection) u.openConnection();
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(12000);
-            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            conn.setConnectTimeout(connectMs);
+            conn.setReadTimeout(readMs);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("Accept", accept);
             conn.setRequestProperty("User-Agent", "EchoMusic");
             int code = conn.getResponseCode();
             if (code != 200) throw new IOException("GitHub 返回 HTTP " + code);
@@ -612,7 +614,64 @@ public class EchoBridge {
             int n;
             while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
             in.close();
-            JSONObject data = new JSONObject(new String(bos.toByteArray(), StandardCharsets.UTF_8));
+            return new String(bos.toByteArray(), StandardCharsets.UTF_8);
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static String decodeHtmlEntities(String s) {
+        return String.valueOf(s == null ? "" : s)
+            .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+            .replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&");
+    }
+
+    private static String atomTagBlock(String xml, String tag) {
+        Matcher m = Pattern.compile("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", Pattern.CASE_INSENSITIVE).matcher(xml);
+        return m.find() ? m.group(1) : "";
+    }
+
+    private static String parseLatestAtom(String xml) throws Exception {
+        String entry = atomTagBlock(xml, "entry");
+        if (entry.isEmpty()) throw new IOException("无法解析 GitHub Releases 信息");
+        String tag = decodeHtmlEntities(atomTagBlock(entry, "title")).trim();
+        if (tag.isEmpty()) throw new IOException("无法解析 GitHub 版本号");
+        Matcher lm = Pattern.compile("<link[^>]*href=\"([^\"]+)\"", Pattern.CASE_INSENSITIVE).matcher(entry);
+        String link = lm.find() ? decodeHtmlEntities(lm.group(1)).trim() : "";
+        String updated = atomTagBlock(entry, "updated").trim();
+        String content = decodeHtmlEntities(atomTagBlock(entry, "content"))
+            .replaceAll("(?i)</(p|li|h[1-6])>", "\n")
+            .replaceAll("(?i)<br\\s*/?>", "\n")
+            .replaceAll("<[^>]+>", "")
+            .replaceAll("\\n{3,}", "\n\n")
+            .trim();
+        if (content.length() > 1200) content = content.substring(0, 1200);
+        String latest = tag.replaceFirst("^[vV]", "");
+        String latestTag = (tag.startsWith("v") || tag.startsWith("V")) ? tag : ("v" + latest);
+        String assetName = "Music-v" + latest + "-android.apk";
+        String downloadUrl = "https://github.com/DaWei9421/EchoMusic/releases/download/" + latestTag + "/" + assetName;
+        String htmlUrl = link.isEmpty() ? ("https://github.com/DaWei9421/EchoMusic/releases/tag/" + latestTag) : link;
+        JSONObject o = new JSONObject();
+        o.put("ok", true);
+        o.put("current", VERSION);
+        o.put("latest", latest);
+        o.put("hasUpdate", compareVersion(latest, VERSION) > 0);
+        o.put("htmlUrl", htmlUrl);
+        o.put("downloadUrl", downloadUrl);
+        o.put("assetName", assetName);
+        o.put("notes", content);
+        o.put("publishedAt", updated);
+        o.put("via", "atom");
+        return o.toString();
+    }
+
+    private Object appCheckUpdate() {
+        String current = VERSION;
+        JSONObject o = new JSONObject();
+        String apiError = "";
+        try {
+            String text = httpGetText(UPDATE_API_URL, "application/vnd.github+json", 8000, 12000);
+            JSONObject data = new JSONObject(text);
             String tag = data.optString("tag_name", data.optString("name", "")).trim();
             String latest = tag.replaceFirst("^[vV]", "");
             if (latest.isEmpty()) latest = current;
@@ -644,17 +703,27 @@ public class EchoBridge {
             o.put("assetName", assetName);
             o.put("notes", notes);
             o.put("publishedAt", data.optString("published_at", ""));
+            return o;
         } catch (Throwable t) {
+            apiError = t.getMessage() == null ? "网络不可用" : t.getMessage();
+        }
+        // GitHub API 未登录限流 60 次/小时，共享 IP 容易返回 403；回退到不限额的 Releases Atom 源
+        try {
+            String xml = httpGetText(RELEASES_ATOM_URL, "application/atom+xml,text/html;q=0.9,*/*;q=0.8", 8000, 14000);
+            return new JSONObject(parseLatestAtom(xml));
+        } catch (Throwable t) {
+            String atomError = t.getMessage() == null ? "网络不可用" : t.getMessage();
             try {
-                o = fail(t.getMessage() == null ? "网络不可用" : t.getMessage());
+                String msg = apiError.contains("403")
+                    ? "GitHub 接口访问受限（403），备用通道也失败：" + atomError
+                    : "获取更新失败：" + apiError + "；备用通道：" + atomError;
+                o = fail(msg);
                 o.put("current", current);
                 o.put("htmlUrl", RELEASE_PAGE_URL);
                 o.put("downloadUrl", RELEASE_PAGE_URL);
             } catch (Exception e) { /* ignore */ }
-        } finally {
-            if (conn != null) conn.disconnect();
+            return o;
         }
-        return o;
     }
 
     private Object appOpenExternal(JSONObject data) {
