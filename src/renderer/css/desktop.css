@@ -1,0 +1,900 @@
+/* ============================================================
+   Music 桌面端重设计 · 静默玻璃 × 暗红（仅桌面生效）
+   ============================================================ */
+html:not(.mobile){
+  --titlebar-h:56px;
+  --sidebar-w:214px;
+  --player-h:86px;
+  --d-bg:#f2eff6;
+  --d-ink:#221a2b;
+  --d-ink-2:rgba(34,26,43,.62);
+  --d-ink-3:rgba(34,26,43,.38);
+  --d-glass:linear-gradient(150deg,rgba(255,255,255,.78),rgba(255,255,255,.46));
+  --d-card:rgba(255,255,255,.52);
+  --d-card-2:rgba(255,255,255,.34);
+  --d-border:rgba(90,45,80,.12);
+  --d-border-strong:rgba(90,45,80,.2);
+  --d-hi:rgba(255,255,255,.85);
+  --d-hover:rgba(255,255,255,.65);
+  --d-shadow:0 14px 34px rgba(60,25,70,.10);
+  --d-accent:#e8404f;
+  --d-accent2:#ff8a5e;
+  --d-accent-soft:rgba(255,110,90,.13);
+  --d-accent-line:rgba(255,110,90,.34);
+  --d-glow:rgba(255,104,76,.16);
+  --d-bg-color:#f2eff6;
+  --d-title-bg:rgba(248,246,251,.72);
+  --d-side-bg:rgba(247,244,251,.55);
+  --d-dock:linear-gradient(160deg,rgba(255,255,255,.84),rgba(255,255,255,.64));
+  --bg:var(--d-bg);--bg-2:transparent;--bg-3:rgba(90,45,80,.07);
+  --bg-hover:rgba(90,45,80,.07);--bg-active:var(--d-accent-soft);
+  --sidebar-bg:var(--d-side-bg);--panel:var(--d-card);
+  --text:var(--d-ink);--text-2:var(--d-ink-2);--text-3:var(--d-ink-3);
+  --border:var(--d-border);--border-2:var(--d-border);
+  --titlebar-bg:var(--d-title-bg);--titlebar-fg:var(--d-ink);--titlebar-fg-dim:var(--d-ink-2);--titlebar-hover:rgba(90,45,80,.08);
+  --accent:#e8404f;
+  color-scheme:light;
+}
+html[data-theme="dark"]:not(.mobile){
+  --d-bg:#090912;
+  --d-ink:#ffffff;
+  --d-ink-2:rgba(255,255,255,.60);
+  --d-ink-3:rgba(255,255,255,.36);
+  --d-glass:linear-gradient(150deg,rgba(255,255,255,.085),rgba(255,255,255,.028) 58%,rgba(255,255,255,.05));
+  --d-card:rgba(255,255,255,.042);
+  --d-card-2:rgba(255,255,255,.028);
+  --d-border:rgba(255,255,255,.10);
+  --d-border-strong:rgba(255,255,255,.17);
+  --d-hi:rgba(255,255,255,.16);
+  --d-hover:rgba(255,255,255,.075);
+  --d-shadow:0 14px 34px rgba(0,0,0,.30);
+  --d-accent:#e8404f;
+  --d-accent2:#ff8a5e;
+  --d-accent-soft:rgba(255,104,80,.16);
+  --d-accent-line:rgba(255,120,90,.36);
+  --d-glow:rgba(255,92,66,.14);
+  --d-bg-color:#090912;
+  --d-title-bg:rgba(11,11,18,.72);
+  --d-side-bg:rgba(10,10,18,.48);
+  --d-dock:linear-gradient(160deg,rgba(255,255,255,.115),rgba(255,255,255,.045) 55%,rgba(255,255,255,.075));
+  --bg-hover:var(--d-hover);--bg-active:var(--d-accent-soft);
+  --sidebar-bg:var(--d-side-bg);--panel:var(--d-card);
+  --titlebar-bg:var(--d-title-bg);--titlebar-fg:#fff;--titlebar-fg-dim:rgba(255,255,255,.6);--titlebar-hover:rgba(255,255,255,.08);
+  color-scheme:dark;
+}
+html:not(.mobile) body{background:var(--d-bg-color)}
+html:not(.mobile) #app{
+  background:
+    radial-gradient(46% 42% at 0% 0%,var(--d-glow),transparent 64%),
+    radial-gradient(40% 44% at 100% 100%,rgba(190,60,120,.07),transparent 68%),
+    var(--d-bg-color);
+}
+
+/* ---------- 顶栏 ---------- */
+html:not(.mobile) #titlebar{
+  background:var(--d-title-bg)!important;color:var(--d-ink);
+  border-bottom:1px solid var(--d-border);
+  -webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);
+  box-shadow:inset 0 -1px 0 var(--d-hi);
+  padding-left:16px;gap:12px;
+}
+html:not(.mobile) .brand{min-width:194px;gap:9px}
+html:not(.mobile) .brand-logo{
+  width:30px;height:30px;border-radius:9px;color:#fff;
+  background:linear-gradient(145deg,#ff8a5e,#e33d55);
+  box-shadow:0 6px 16px rgba(227,61,85,.34),inset 0 1px 0 rgba(255,255,255,.4);
+}
+html:not(.mobile) .brand-logo .icon{width:17px;height:17px}
+html:not(.mobile) .brand-name{color:var(--d-ink);font-size:15.5px;font-weight:750;letter-spacing:.2px}
+html:not(.mobile) .brand-tag{color:var(--d-ink-3);border:1px solid var(--d-border);border-radius:6px;padding:2px 6px;font-size:10px}
+html:not(.mobile) .tb-btn{width:28px;height:28px;border-radius:9px;color:var(--d-ink-2)}
+html:not(.mobile) .tb-btn:hover{background:var(--d-hover);color:var(--d-ink)}
+html:not(.mobile) .search-wrap{width:420px;max-width:42vw;margin:0 auto;flex:0 1 420px}
+html:not(.mobile) .search-box{
+  height:36px;border-radius:13px;padding:0 12px;gap:9px;
+  background:linear-gradient(160deg,var(--d-card),var(--d-card-2));
+  border:1px solid var(--d-border);
+  box-shadow:inset 0 1px 0 var(--d-hi);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+}
+html:not(.mobile) .search-box:focus-within{border-color:var(--d-accent-line);box-shadow:0 0 0 3px var(--d-accent-soft),inset 0 1px 0 var(--d-hi)}
+html:not(.mobile) .search-box input{color:var(--d-ink);font-size:12px}
+html:not(.mobile) .search-box input::placeholder{color:var(--d-ink-3)}
+html:not(.mobile) .search-box .icon{width:15px;height:15px;color:var(--d-ink-2)}
+html:not(.mobile) .win-btn{color:var(--d-ink-2);border-radius:9px}
+html:not(.mobile) .win-btn:hover{background:var(--d-hover);color:var(--d-ink)}
+html:not(.mobile) .win-btn.close:hover{background:#e5484d;color:#fff}
+
+/* ---------- 侧栏 ---------- */
+html:not(.mobile) .shell{background:transparent}
+html:not(.mobile) #sidebar{
+  background:var(--d-side-bg)!important;border-right:1px solid var(--d-border);
+  -webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%);
+  padding:14px 12px 12px;
+}
+html:not(.mobile) .side-scroll{gap:4px}
+html:not(.mobile) .side-label{
+  font-size:10px;letter-spacing:1.5px;color:var(--d-ink-3);padding:16px 9px 7px;font-weight:600;
+}
+html:not(.mobile) .side-label.row{padding-right:6px}
+html:not(.mobile) .side-add{
+  width:20px;height:20px;border-radius:7px;border:1px solid var(--d-border);
+  background:var(--d-card);color:var(--d-ink-2);
+}
+html:not(.mobile) .side-add:hover{background:var(--d-hover);color:var(--d-ink)}
+html:not(.mobile) .side-item{
+  height:36px;padding:0 11px;border-radius:11px;gap:10px;font-size:12.5px;
+  color:var(--d-ink-2);border:1px solid transparent;margin-bottom:3px;transition:.18s;
+}
+html:not(.mobile) .side-item .icon{width:17px;height:17px;opacity:.85}
+html:not(.mobile) .side-item:hover{background:var(--d-hover);color:var(--d-ink)}
+html:not(.mobile) .side-item.active{
+  background:linear-gradient(100deg,var(--d-accent-soft),rgba(255,110,80,.04));
+  border-color:var(--d-accent-line);color:var(--d-ink);font-weight:600;
+  box-shadow:inset 0 1px 0 var(--d-hi),0 8px 20px rgba(0,0,0,.10);
+}
+html:not(.mobile) .side-item.active .icon{color:#ff7f63;opacity:1}
+html:not(.mobile) .side-badge{
+  min-width:20px;height:18px;border-radius:999px;font-size:10px;font-weight:700;
+  background:var(--d-accent-soft);color:#ff8b70;border:1px solid var(--d-accent-line);
+}
+html:not(.mobile) .side-badge:empty{display:none}
+html:not(.mobile) .side-count{
+  font-style:normal;font-size:10px;font-weight:650;min-width:22px;padding:2px 6px;border-radius:999px;
+  background:var(--d-card);color:var(--d-ink-2);text-align:center;border:1px solid var(--d-border);
+}
+html:not(.mobile) .side-playlists{display:flex;flex-direction:column;gap:3px;padding-bottom:8px}
+html:not(.mobile) .side-empty{
+  margin:4px 3px 0;padding:12px 10px;border:1px dashed var(--d-border-strong);border-radius:13px;
+  color:var(--d-ink-3);font-size:11px;line-height:1.7;background:var(--d-card-2);
+}
+html:not(.mobile) .side-pl{height:32px;border-radius:9px;padding:0 8px;gap:8px;color:var(--d-ink-2);font-size:12px;display:flex;align-items:center}
+html:not(.mobile) .side-pl:hover{background:var(--d-hover);color:var(--d-ink)}
+html:not(.mobile) .side-pl-cover{width:22px;height:22px;border-radius:7px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--d-card)}
+html:not(.mobile) .side-pl-cover img{width:100%;height:100%;object-fit:cover}
+html:not(.mobile) .side-bottom{padding-top:8px;border-top:1px solid var(--d-border)}
+
+/* ---------- 主内容区 ---------- */
+html:not(.mobile) #view{background:transparent!important}
+html:not(.mobile) .view-inner{padding:16px 20px 26px;max-width:none}
+html:not(.mobile) .section{margin-bottom:14px}
+html:not(.mobile) .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+html:not(.mobile) .section-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--d-ink);margin:0}
+html:not(.mobile) .section-title .icon{width:15px;height:15px;color:#ff7a5e}
+html:not(.mobile) .section-more{font-size:11px;color:var(--d-ink-3);display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+html:not(.mobile) .section-more:hover{color:#ff8a6a}
+html:not(.mobile) .section-more .icon{width:13px;height:13px}
+html:not(.mobile) .d-only{display:inline-flex}
+html:not(.mobile) .m-reco-head,html:not(.mobile) .m-more-btn{display:none!important}
+
+/* ---------- 发现页 Hero ---------- */
+html:not(.mobile) .hero{
+  min-height:172px;padding:20px 24px;margin-bottom:14px;border-radius:18px;overflow:hidden;
+  background:radial-gradient(120% 140% at 4% 0%,rgba(255,104,76,.34),transparent 58%),linear-gradient(150deg,rgba(88,34,44,.78),rgba(38,30,42,.62) 58%,rgba(22,20,30,.55));
+  border:1px solid var(--d-border);color:#fff;
+  box-shadow:0 14px 34px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.18);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+}
+html[data-theme="light"]:not(.mobile) .hero{
+  background:radial-gradient(120% 140% at 4% 0%,rgba(255,104,76,.42),transparent 58%),linear-gradient(150deg,#4d2331,#372232 58%,#281d30);
+  box-shadow:0 14px 34px rgba(70,30,60,.18),inset 0 1px 0 rgba(255,255,255,.2);
+}
+html:not(.mobile) .hero::before{width:340px;height:340px;right:96px;top:50%;transform:translateY(-50%);border:1px solid rgba(255,255,255,.13)}
+html:not(.mobile) .hero::after{width:240px;height:240px;right:146px;top:50%;transform:translateY(-50%);border:1px solid rgba(255,255,255,.07)}
+html:not(.mobile) .hero-text{max-width:62%;position:relative;z-index:2}
+html:not(.mobile) .hero-kicker{font-size:10.5px;letter-spacing:1.8px;color:rgba(255,196,178,.86);font-weight:700;margin-bottom:8px}
+html:not(.mobile) .hero-title{font-size:26px;line-height:1.24;font-weight:800;letter-spacing:.2px;margin:0 0 7px;text-shadow:0 4px 20px rgba(0,0,0,.28)}
+html:not(.mobile) .hero-sub{display:block;font-size:12px;color:rgba(255,255,255,.62);margin:0 0 14px;line-height:1.5}
+html:not(.mobile) .hero-actions{gap:9px}
+html:not(.mobile) .hero .btn{
+  height:34px;padding:0 16px;border-radius:11px;font-size:12px;font-weight:650;display:inline-flex;align-items:center;gap:7px;
+}
+html:not(.mobile) .hero .btn.white{background:linear-gradient(135deg,#ff8a5e,#e8404f);color:#fff;box-shadow:0 10px 22px rgba(232,64,79,.32),inset 0 1px 0 rgba(255,255,255,.35)}
+html:not(.mobile) .hero .btn.glass{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.16);color:rgba(255,255,255,.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html:not(.mobile) .hero .btn.glass:hover{background:rgba(255,255,255,.16);color:#fff}
+html:not(.mobile) .hero .btn.glass.on{color:#8ce3ac;border-color:rgba(120,220,160,.32);background:rgba(70,170,110,.14)}
+html:not(.mobile) .hero .btn .icon{width:14px;height:14px}
+html:not(.mobile) .hero-art{position:relative;width:240px;height:140px;flex:none;display:flex;align-items:center;justify-content:center;z-index:2}
+html:not(.mobile) .hero-vinyl{
+  width:128px;height:128px;border-radius:50%;position:relative;
+  background:repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.06) 0 1px,transparent 1px 5px),conic-gradient(from 210deg,#1b131a,#3a2330 8%,#120d14 18%,#3d2434 30%,#130d15 42%,#402537 55%,#140e17 68%,#38202e 82%,#1b131a 100%);
+  border:1px solid rgba(255,255,255,.2);box-shadow:0 18px 38px rgba(0,0,0,.48),inset 0 0 0 10px rgba(0,0,0,.25);
+}
+html:not(.mobile) .hero-vinyl::after{
+  content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;border-radius:50%;transform:translate(-50%,-50%);
+  background:linear-gradient(145deg,#ff8a5e,#e33d55);border:4px solid #17131c;box-shadow:0 0 0 1px rgba(255,255,255,.22);
+}
+html:not(.mobile) .hero-art.playing .hero-vinyl{animation:spin 22s linear infinite}
+html:not(.mobile) .hero-note{
+  position:absolute;right:26px;bottom:2px;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.1));border:1px solid rgba(255,255,255,.28);
+  box-shadow:0 10px 20px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.4);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+html:not(.mobile) .hero-note .icon{width:18px;height:18px}
+
+/* ---------- 我的音乐：三列入口卡 ---------- */
+html:not(.mobile) #pl-section .pl-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+html:not(.mobile) #pl-section .pl-card{
+  position:relative;border-radius:16px;padding:13px 14px;min-width:0;cursor:pointer;
+  background:var(--d-glass);border:1px solid var(--d-border);
+  box-shadow:inset 0 1px 0 var(--d-hi),var(--d-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+  transition:transform .18s,border-color .18s,background .18s;
+}
+html:not(.mobile) #pl-section .pl-card:hover{transform:translateY(-1px);border-color:var(--d-accent-line)}
+html:not(.mobile) #pl-section .pl-cover,
+html:not(.mobile) #pl-section .pl-name,
+html:not(.mobile) #pl-section .pl-meta{display:none!important}
+html:not(.mobile) #pl-section .m-pl-mini{display:flex!important;align-items:center;gap:11px;min-width:0}
+html:not(.mobile) #pl-section .m-pl-ic{
+  width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2);
+}
+html:not(.mobile) #pl-section .m-pl-ic .icon{width:18px;height:18px}
+html:not(.mobile) #pl-section .pl-card:nth-child(1) .m-pl-ic{background:linear-gradient(145deg,rgba(255,120,92,.28),rgba(229,62,85,.14));color:#ff8e72}
+html:not(.mobile) #pl-section .pl-card:nth-child(2) .m-pl-ic{background:linear-gradient(145deg,rgba(104,160,255,.24),rgba(84,110,240,.12));color:#8fb4ff}
+html:not(.mobile) #pl-section .pl-card:nth-child(3) .m-pl-ic{background:linear-gradient(145deg,rgba(255,188,92,.22),rgba(220,140,50,.10));color:#ffc27a}
+html:not(.mobile) #pl-section .m-pl-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+html:not(.mobile) #pl-section .m-pl-text strong{font-size:12.5px;font-weight:650;color:var(--d-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:not(.mobile) #pl-section .m-pl-text em{font-style:normal;font-size:11px;color:var(--d-ink-3)}
+html:not(.mobile) #pl-section .m-pl-arrow{margin-left:auto;color:var(--d-ink-3);display:flex}
+html:not(.mobile) #pl-section .m-pl-arrow .icon{width:15px;height:15px}
+
+/* ---------- 推荐音乐面板 ---------- */
+html:not(.mobile) #reco-section .reco-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+html:not(.mobile) #reco-section .reco-tab{
+  height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--d-border);
+  background:linear-gradient(160deg,var(--d-card),var(--d-card-2));color:var(--d-ink-2);
+  display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;transition:.18s;
+  box-shadow:inset 0 1px 0 var(--d-hi);
+}
+html:not(.mobile) #reco-section .reco-tab .icon{width:14px;height:14px}
+html:not(.mobile) #reco-section .reco-tab:hover{color:var(--d-ink)}
+html:not(.mobile) #reco-section .reco-tab.active{
+  color:#ff8f72;border-color:var(--d-accent-line);background:linear-gradient(160deg,var(--d-accent-soft),rgba(255,104,80,.04));
+}
+html:not(.mobile) .reco-desc{font-size:11px;color:var(--d-ink-3);display:flex;align-items:center;gap:6px;margin:0 2px 9px}
+html:not(.mobile) .reco-desc .icon{width:12px;height:12px;color:#ff8a6a}
+html:not(.mobile) .reco-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px;min-height:24px}
+html:not(.mobile) .reco-seeds,html:not(.mobile) .reco-hotwords{font-size:11px;color:var(--d-ink-3);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+html:not(.mobile) .reco-seeds .icon,html:not(.mobile) .reco-hotwords .icon{width:12px;height:12px}
+html:not(.mobile) .reco-refresh{
+  margin-left:auto;font-size:11px;color:#ff8a70;cursor:pointer;display:inline-flex;align-items:center;gap:4px;
+  padding:4px 10px;border-radius:999px;border:1px solid var(--d-border);background:var(--d-card);
+}
+html:not(.mobile) .reco-refresh .icon{width:12px;height:12px}
+html:not(.mobile) .reco-refresh:hover{background:var(--d-accent-soft)}
+html:not(.mobile) .reco-panel{
+  border-radius:16px;padding:12px;background:var(--d-glass);border:1px solid var(--d-border);
+  box-shadow:inset 0 1px 0 var(--d-hi),var(--d-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+}
+html:not(.mobile) .reco-meta{
+  display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--d-ink-2);
+  padding:9px 12px;border-radius:13px;background:var(--d-card);border:1px solid var(--d-border);
+}
+html:not(.mobile) .reco-meta .icon{width:14px;height:14px;color:#ff8a6a}
+html:not(.mobile) .reco-panel .list-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;margin-bottom:10px!important}
+html:not(.mobile) .reco-panel .list-actions .btn{height:30px;padding:0 13px;border-radius:10px;font-size:11.5px;font-weight:650}
+html:not(.mobile) .btn.primary{background:linear-gradient(135deg,#ff8a5e,#e8404f);color:#fff;border:none;box-shadow:0 8px 18px rgba(232,64,79,.28),inset 0 1px 0 rgba(255,255,255,.34)}
+html:not(.mobile) .btn.ghost{background:linear-gradient(160deg,var(--d-card),var(--d-card-2));border:1px solid var(--d-border);color:var(--d-ink-2);box-shadow:inset 0 1px 0 var(--d-hi)}
+html:not(.mobile) .btn.ghost:hover{background:var(--d-hover);color:var(--d-ink)}
+
+/* 推荐聚焦模式 */
+.d-reco-head{display:none}
+html:not(.mobile) .view-inner.reco-focus > .hero,
+html:not(.mobile) .view-inner.reco-focus > #pl-section,
+html:not(.mobile) .view-inner.reco-focus > #disc-section{display:none!important}
+html:not(.mobile) .view-inner.reco-focus > #reco-section{margin-bottom:0}
+html:not(.mobile) .view-inner.reco-focus .section-head{display:none!important}
+html:not(.mobile) .view-inner.reco-focus .d-reco-head{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;
+}
+html:not(.mobile) .d-reco-head-left{display:flex;align-items:center;gap:12px}
+html:not(.mobile) .d-reco-head-left strong{font-size:17px;font-weight:750}
+html:not(.mobile) .d-reco-back{
+  width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--d-ink-2);
+  background:linear-gradient(160deg,var(--d-card),var(--d-card-2));border:1px solid var(--d-border);
+  box-shadow:inset 0 1px 0 var(--d-hi);
+}
+html:not(.mobile) .d-reco-back:hover{color:var(--d-ink);background:var(--d-hover)}
+html:not(.mobile) .d-reco-back .icon{width:16px;height:16px}
+html:not(.mobile) .d-reco-reseed{
+  height:30px;padding:0 12px;border-radius:10px;font-size:11px;font-weight:600;color:var(--d-ink-2);
+  display:inline-flex;align-items:center;gap:6px;background:linear-gradient(160deg,var(--d-card),var(--d-card-2));
+  border:1px solid var(--d-border);box-shadow:inset 0 1px 0 var(--d-hi);
+}
+html:not(.mobile) .d-reco-reseed:hover{color:var(--d-ink);background:var(--d-hover)}
+html:not(.mobile) .d-reco-reseed .icon{width:13px;height:13px}
+
+/* ---------- 曲目列表 ---------- */
+html:not(.mobile) .track-table{gap:4px}
+html:not(.mobile) .tt-head,
+html:not(.mobile) .track-row{
+  grid-template-columns:38px minmax(0,1fr) minmax(100px,.72fr) 58px 92px!important;
+  gap:10px;padding:0 10px;
+}
+html:not(.mobile) .tt-head{
+  height:30px;background:transparent;border-bottom:1px solid var(--d-border);
+  font-size:10.5px;color:var(--d-ink-3);position:sticky;top:0;z-index:2;
+}
+html:not(.mobile) .tt-head > div:nth-child(3){display:none}
+html:not(.mobile) .tt-col-actions{text-align:right}
+html:not(.mobile) .track-row{
+  height:54px;border-radius:13px;border:1px solid transparent;transition:background .16s,border-color .16s;
+  contain-intrinsic-size:auto 54px;
+}
+html:not(.mobile) .track-row:hover{background:var(--d-hover)}
+html:not(.mobile) .track-row.active{
+  background:linear-gradient(100deg,var(--d-accent-soft),rgba(255,104,80,.04));
+  border-color:var(--d-accent-line);box-shadow:inset 0 1px 0 var(--d-hi);
+}
+html:not(.mobile) .tr-idx{width:34px;height:34px;font-size:11px;color:var(--d-ink-3)}
+html:not(.mobile) .tr-idx .tr-play{width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#ff8a5e,#e8404f);color:#fff;box-shadow:0 6px 14px rgba(232,64,79,.32)}
+html:not(.mobile) .tr-idx .tr-play .icon{width:13px;height:13px}
+html:not(.mobile) .tr-main{gap:10px;min-width:0}
+html:not(.mobile) .tr-cover{width:38px;height:38px;border-radius:10px;overflow:hidden;flex:none;box-shadow:0 6px 14px rgba(0,0,0,.22);border:1px solid var(--d-border)}
+html:not(.mobile) .tr-title-wrap{min-width:0}
+html:not(.mobile) .tr-name{font-size:12.5px;font-weight:600;color:var(--d-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:not(.mobile) .track-row.active .tr-name{color:#ffb199}
+html:not(.mobile) .tr-martist{display:block!important;font-size:11px;color:var(--d-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+html:not(.mobile) .tr-artist{display:none!important}
+html:not(.mobile) .tr-tags{display:none!important}
+html:not(.mobile) .tr-album{font-size:11px;color:var(--d-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:not(.mobile) .tr-dur{font-size:11px;color:var(--d-ink-3);text-align:right;font-variant-numeric:tabular-nums}
+html:not(.mobile) .tr-actions{display:flex;align-items:center;justify-content:flex-end;gap:2px}
+html:not(.mobile) .tr-actions .icon-btn{width:26px;height:26px;border-radius:8px;color:var(--d-ink-3)}
+html:not(.mobile) .tr-actions .icon-btn:hover{background:var(--d-hover);color:var(--d-ink)}
+html:not(.mobile) .tr-actions .icon-btn .icon{width:15px;height:15px}
+html:not(.mobile) .tr-actions .like-btn.liked{color:#ff5f70}
+html:not(.mobile) .tr-actions .dislike-btn,
+html:not(.mobile) .tr-actions [data-act="next"]{opacity:0;width:0;overflow:hidden;transition:.15s}
+html:not(.mobile) .track-row:hover .dislike-btn,
+html:not(.mobile) .track-row:hover [data-act="next"]{opacity:1;width:26px}
+
+/* ---------- 发现灵感 / 通用卡片 ---------- */
+html:not(.mobile) .disc-card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+html:not(.mobile) .disc-card{
+  padding:12px 14px;border-radius:15px;border:1px solid var(--d-border);
+  background:var(--d-glass);box-shadow:inset 0 1px 0 var(--d-hi),var(--d-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+  transition:transform .18s,border-color .18s;
+}
+html:not(.mobile) .disc-card:hover{transform:translateY(-1px);border-color:var(--d-accent-line)}
+html:not(.mobile) .disc-card.active{border-color:var(--d-accent-line);background:linear-gradient(150deg,var(--d-accent-soft),var(--d-card))}
+html:not(.mobile) .disc-card-ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(255,120,92,.24),rgba(229,62,85,.10));color:#ff8e72;flex:none}
+html:not(.mobile) .disc-card-ic .icon{width:18px;height:18px}
+html:not(.mobile) .disc-card-text strong{font-size:12.5px;font-weight:650;color:var(--d-ink)}
+html:not(.mobile) .disc-card-text em{font-size:11px;color:var(--d-ink-3)}
+html:not(.mobile) .disc-card-go{color:var(--d-ink-3)}
+html:not(.mobile) .disc-panel{
+  margin-top:10px;padding:14px 16px;border-radius:16px;border:1px solid var(--d-border)!important;
+  background:var(--d-glass)!important;box-shadow:inset 0 1px 0 var(--d-hi),var(--d-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+}
+html:not(.mobile) .disc-chip{
+  height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--d-border);
+  background:var(--d-card);color:var(--d-ink-2);font-size:11.5px;
+}
+html:not(.mobile) .disc-chip:hover{color:var(--d-ink);background:var(--d-hover);border-color:var(--d-accent-line)}
+
+/* 通用页面与玻璃面板 */
+html:not(.mobile) .page-head{margin-bottom:16px}
+html:not(.mobile) .page-title{font-size:22px;font-weight:750;color:var(--d-ink);letter-spacing:.2px}
+html:not(.mobile) .page-sub{font-size:11.5px;color:var(--d-ink-3);line-height:1.6}
+html:not(.mobile) .card,
+html:not(.mobile) .set-card,
+html:not(.mobile) .src-card,
+html:not(.mobile) .upd-card,
+html:not(.mobile) .mine-card,
+html:not(.mobile) .artist-hero,
+html:not(.mobile) .list-hero,
+html:not(.mobile) .about-card,
+html:not(.mobile) .stat-card,
+html:not(.mobile) .search-suggest,
+html:not(.mobile) .search-meta,
+html:not(.mobile) .search-error,
+html:not(.mobile) .src-health-strip,
+html:not(.mobile) .artist-card{
+  background:var(--d-glass)!important;border:1px solid var(--d-border)!important;border-radius:18px!important;
+  box-shadow:inset 0 1px 0 var(--d-hi),var(--d-shadow)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(165%);backdrop-filter:blur(24px) saturate(165%);
+}
+html:not(.mobile) .card,
+html:not(.mobile) .set-card,
+html:not(.mobile) .src-card{padding:16px 18px}
+html:not(.mobile) .card-title,html:not(.mobile) .set-card h3{color:var(--d-ink);font-weight:700}
+html:not(.mobile) .search-suggest{padding:14px 16px;margin-top:4px}
+html:not(.mobile) .search-suggest .section-title{font-size:13px;margin-bottom:10px}
+html:not(.mobile) .suggest-chips{display:flex;gap:8px;flex-wrap:wrap}
+html:not(.mobile) .suggest-chip{
+  height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--d-border);
+  background:linear-gradient(160deg,var(--d-card),var(--d-card-2));color:var(--d-ink-2);
+  display:inline-flex;align-items:center;gap:6px;font-size:11.5px;
+  box-shadow:inset 0 1px 0 var(--d-hi);transition:.18s;
+}
+html:not(.mobile) .suggest-chip .icon{width:12px;height:12px}
+html:not(.mobile) .suggest-chip:hover{color:var(--d-ink);border-color:var(--d-accent-line);background:var(--d-hover)}
+html:not(.mobile) .empty{padding:30px 16px;text-align:center}
+html:not(.mobile) .empty-icon{
+  width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;
+  color:var(--d-ink-2);background:linear-gradient(160deg,var(--d-card),var(--d-card-2));
+  border:1px solid var(--d-border);box-shadow:inset 0 1px 0 var(--d-hi);
+}
+html:not(.mobile) .empty-title{font-size:15px;font-weight:700;color:var(--d-ink)}
+html[data-theme="dark"]:not(.mobile) .empty-title{color:#fff}
+html:not(.mobile) .empty-sub{font-size:11.5px;color:var(--d-ink-3);margin-top:6px}
+html:not(.mobile) .search-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+html:not(.mobile) .search-tab{
+  height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--d-border);
+  background:linear-gradient(160deg,var(--d-card),var(--d-card-2));color:var(--d-ink-2);
+  display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;
+  box-shadow:inset 0 1px 0 var(--d-hi);transition:.18s;
+}
+html:not(.mobile) .search-tab .icon{width:13px;height:13px}
+html:not(.mobile) .search-tab:hover{color:var(--d-ink)}
+html:not(.mobile) .search-tab.active{color:#ff8f72;border-color:var(--d-accent-line);background:linear-gradient(160deg,var(--d-accent-soft),rgba(255,104,80,.04))}
+html:not(.mobile) .search-meta{
+  display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--d-ink-2);
+  padding:9px 13px;border-radius:13px!important;margin-bottom:10px;
+}
+html:not(.mobile) .search-meta .icon{width:14px;height:14px;color:#ff8a6a}
+html:not(.mobile) .artist-card{display:flex;align-items:center;gap:13px;padding:13px 15px;margin-bottom:10px;border-radius:16px!important;width:100%;text-align:left;color:var(--d-ink)}
+html:not(.mobile) .artist-card:hover{border-color:var(--d-accent-line)!important}
+html:not(.mobile) .artist-avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;border:1px solid var(--d-border);flex:none}
+html:not(.mobile) .artist-card-kicker{font-size:10px;letter-spacing:1px;color:#ff8a70;font-weight:700;display:flex;align-items:center;gap:4px}
+html:not(.mobile) .artist-card-name{font-size:14px;font-weight:700;margin-top:2px}
+html:not(.mobile) .artist-card-sub{font-size:11px;color:var(--d-ink-3);margin-top:2px}
+html:not(.mobile) .artist-card-go{margin-left:auto;color:var(--d-ink-3)}
+html:not(.mobile) input.input,html:not(.mobile) select.input,html:not(.mobile) textarea.input,html:not(.mobile) .input{
+  background:var(--d-card)!important;border:1px solid var(--d-border)!important;color:var(--d-ink)!important;border-radius:11px!important;
+}
+html:not(.mobile) .btn{height:34px;padding:0 16px;border-radius:11px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:.18s}
+html:not(.mobile) .btn.sm{height:30px;padding:0 12px;border-radius:10px;font-size:11.5px}
+html:not(.mobile) .btn .icon{width:14px;height:14px}
+html:not(.mobile) .list-hero{padding:22px 24px;margin-bottom:14px;display:flex;align-items:flex-end;gap:18px;overflow:hidden}
+html:not(.mobile) .list-hero h1{color:#fff}
+html:not(.mobile) .list-hero .lh-desc,html:not(.mobile) .list-hero .lh-meta{color:rgba(255,255,255,.62)}
+html:not(.mobile) .modal-card,html:not(.mobile) .dialog-card{
+  background:var(--d-glass)!important;border:1px solid var(--d-border-strong)!important;border-radius:18px!important;
+  box-shadow:0 26px 70px rgba(0,0,0,.4),inset 0 1px 0 var(--d-hi)!important;
+  -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
+}
+
+/* ---------- 底部播放条：一体式悬浮玻璃 Dock ---------- */
+html:not(.mobile) #playerbar{
+  height:74px;margin:0 14px 12px;padding:0 16px 0 10px;gap:12px;border-radius:18px;
+  background:var(--d-dock)!important;
+  border:1px solid var(--d-border-strong)!important;
+  box-shadow:0 16px 36px rgba(0,0,0,.28),inset 0 1px 0 var(--d-hi)!important;
+  -webkit-backdrop-filter:blur(30px) saturate(180%)!important;backdrop-filter:blur(30px) saturate(180%)!important;
+  position:relative;z-index:25;
+}
+html:not(.mobile) .pb-left{gap:11px;min-width:210px;width:26%;max-width:330px}
+html:not(.mobile) .pb-cover{
+  width:46px;height:46px;border-radius:13px;border:1px solid var(--d-border-strong);
+  box-shadow:0 8px 18px rgba(0,0,0,.28);overflow:hidden;background:var(--d-card);
+}
+html:not(.mobile) .pb-title{font-size:12.5px;font-weight:700;color:var(--d-ink)}
+html:not(.mobile) .pb-title-row{gap:6px}
+html:not(.mobile) .pb-src{font-style:normal;font-size:9px;padding:1px 5px;border-radius:6px;border:1px solid var(--d-accent-line);color:#ff9d84;background:var(--d-accent-soft)}
+html:not(.mobile) .pb-artist{font-size:11px;color:var(--d-ink-3);margin-top:3px}
+html:not(.mobile) .pb-left .like-btn{width:28px;height:28px;border-radius:9px;color:var(--d-ink-2)}
+html:not(.mobile) .pb-left .like-btn:hover{background:var(--d-hover);color:#ff8a70}
+html:not(.mobile) .pb-center{gap:5px}
+html:not(.mobile) .pb-controls{gap:10px}
+html:not(.mobile) .pb-controls .icon-btn{width:30px;height:30px;border-radius:9px;color:var(--d-ink-2)}
+html:not(.mobile) .pb-controls .icon-btn:hover{background:var(--d-hover);color:var(--d-ink)}
+html:not(.mobile) .pb-controls .icon-btn .icon{width:17px;height:17px}
+html:not(.mobile) .pb-play{
+  width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(145deg,#ffb07a,#ff6d8a 42%,#e8404f);
+  box-shadow:0 8px 18px rgba(232,64,79,.38),inset 0 1px 0 rgba(255,255,255,.42);
+  transition:transform .16s,filter .16s;
+}
+html:not(.mobile) .pb-play:hover{transform:scale(1.05);filter:brightness(1.05)}
+html:not(.mobile) .pb-play .icon{width:17px;height:17px}
+html:not(.mobile) .pb-controls .heart-mode.on{color:#ff7f70;background:var(--d-accent-soft)}
+html:not(.mobile) .pb-controls .lyric-toggle{
+  width:28px;height:26px;border-radius:8px;font-size:11px;font-weight:700;
+  background:var(--d-card);border:1px solid var(--d-border);color:var(--d-ink-2);display:grid;place-items:center;
+}
+html:not(.mobile) .pb-controls .lyric-toggle:hover{color:#fff;background:linear-gradient(145deg,#ff8a5e,#e8404f);border-color:transparent}
+html:not(.mobile) .pb-progress{gap:8px}
+html:not(.mobile) .pb-time{font-size:10px;color:var(--d-ink-3)}
+html:not(.mobile) .slider-track{background:var(--d-border-strong);height:4px;border-radius:999px}
+html:not(.mobile) .slider-fill{background:linear-gradient(90deg,#ffb07a,#ff6f8a 60%,#e8404f);border-radius:999px}
+html:not(.mobile) .slider-thumb{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4),0 0 0 3px rgba(255,140,130,.18)}
+html:not(.mobile) .pb-right{gap:4px}
+html:not(.mobile) .pb-right .icon-btn{width:30px;height:30px;border-radius:9px;color:var(--d-ink-2)}
+html:not(.mobile) .pb-right .icon-btn:hover{background:var(--d-hover);color:var(--d-ink)}
+html:not(.mobile) .pb-right .icon-btn.active{color:#ff8a70;background:var(--d-accent-soft)}
+html:not(.mobile) .slider.vol{width:64px}
+html:not(.mobile) #queue-drawer{
+  background:var(--d-title-bg)!important;border-left:1px solid var(--d-border)!important;
+  box-shadow:-20px 0 50px rgba(0,0,0,.3);
+  -webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);
+}
+html:not(.mobile) #queue-drawer.above-lyric{top:0!important;bottom:0!important;z-index:80!important;border-radius:0!important}
+
+
+/* ============================================================
+   沉浸播放 / 歌词页
+   ============================================================ */
+html:not(.mobile) #lyric-page{
+  position:fixed;inset:0;z-index:60;display:block;overflow:hidden;
+  background:#060409;color:#fff;
+  opacity:0;visibility:hidden;pointer-events:none;transform:translateY(20px) scale(.992);
+  transition:opacity .3s ease,transform .36s cubic-bezier(.32,.72,.2,1),visibility .3s;
+}
+html:not(.mobile) #lyric-page.open{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+html:not(.mobile) #lyric-page .lp-bg{
+  position:absolute;inset:-12%;z-index:0;background:#2a1530 center/cover no-repeat;
+  filter:blur(86px) saturate(140%) brightness(.74);opacity:.82;transform:scale(1.08);
+  pointer-events:none;
+}
+html:not(.mobile) #lyric-page::after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    radial-gradient(46% 48% at 20% 38%,rgba(255,90,125,.22),transparent 68%),
+    radial-gradient(36% 42% at 62% 66%,rgba(132,60,180,.20),transparent 72%),
+    radial-gradient(32% 30% at 82% 22%,rgba(255,150,95,.14),transparent 74%),
+    radial-gradient(120% 100% at 50% 46%,transparent 40%,rgba(4,2,7,.44) 82%,rgba(4,2,7,.76) 100%),
+    linear-gradient(180deg,rgba(5,3,9,.52) 0%,transparent 22%,transparent 72%,rgba(5,3,9,.64) 100%);
+}
+html:not(.mobile) #lyric-page .lp-orbs{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+html:not(.mobile) #lyric-page .lp-orbs i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.42;animation:lp-drift 24s ease-in-out infinite alternate}
+html:not(.mobile) #lyric-page .lp-orbs i:nth-child(1){width:480px;height:480px;left:4%;top:14%;background:radial-gradient(circle,#ff6b8a,transparent 68%)}
+html:not(.mobile) #lyric-page .lp-orbs i:nth-child(2){width:440px;height:440px;right:10%;top:34%;background:radial-gradient(circle,#a85cff,transparent 68%);animation-duration:30s;animation-delay:-9s}
+html:not(.mobile) #lyric-page .lp-orbs i:nth-child(3){width:400px;height:400px;left:44%;bottom:-12%;background:radial-gradient(circle,#ff9c5e,transparent 68%);animation-duration:34s;animation-delay:-15s;opacity:.24}
+@keyframes lp-drift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(34px,-22px,0) scale(1.07)}100%{transform:translate3d(-26px,24px,0) scale(.96)}}
+html:not(.mobile) #lyric-page .lp-mask{
+  position:absolute;inset:0;z-index:2;pointer-events:none;background:transparent!important;
+  background-image:radial-gradient(1.5px 1.5px at 14% 28%,rgba(255,255,255,.45),transparent),radial-gradient(1.1px 1.1px at 66% 18%,rgba(255,220,210,.38),transparent),radial-gradient(1.7px 1.7px at 82% 62%,rgba(255,255,255,.28),transparent),radial-gradient(1.1px 1.1px at 38% 74%,rgba(255,220,210,.3),transparent)!important;
+  opacity:.7;
+}
+
+/* 顶栏 */
+html:not(.mobile) #lyric-page .lp-top{
+  position:relative;z-index:20;height:74px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 28px;border:none;background:transparent!important;pointer-events:none;
+}
+html:not(.mobile) #lyric-page .lp-top > *{pointer-events:auto}
+html:not(.mobile) #lyric-page .lp-collapse{
+  position:relative;height:40px;padding:0 15px 0 12px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:rgba(255,255,255,.88);
+  border:1px solid rgba(255,255,255,.15);
+  background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.05));
+  box-shadow:0 8px 22px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.22);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+  transition:.18s;cursor:pointer;
+}
+html:not(.mobile) #lyric-page .lp-collapse .icon{width:15px;height:15px;transition:transform .2s}
+html:not(.mobile) #lyric-page .lp-collapse:hover{
+  background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.09));
+  border-color:rgba(255,255,255,.26);transform:translateY(1px);
+}
+html:not(.mobile) #lyric-page .lp-collapse:hover .icon{transform:translateY(2px)}
+html:not(.mobile) #lyric-page .lp-collapse:active{transform:translateY(2px) scale(.98);background:rgba(255,255,255,.24)}
+html:not(.mobile) #lyric-page .lp-collapse-tip{
+  position:absolute;left:0;top:48px;font-style:normal;font-size:11px;font-weight:500;white-space:nowrap;
+  padding:6px 10px;border-radius:9px;background:rgba(16,14,22,.94);border:1px solid rgba(255,255,255,.12);
+  color:rgba(255,255,255,.8);box-shadow:0 10px 24px rgba(0,0,0,.45);
+  opacity:0;transform:translateY(-4px);transition:.18s;pointer-events:none;
+}
+html:not(.mobile) #lyric-page .lp-collapse:hover .lp-collapse-tip{opacity:1;transform:translateY(0)}
+html:not(.mobile) #lyric-page .lp-desk-toggle{
+  position:absolute;left:50%;top:17px;transform:translateX(-50%);
+  height:40px;padding:0 6px 0 14px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;
+  font-size:12px;color:rgba(255,255,255,.82);cursor:pointer;
+  background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 22px rgba(0,0,0,.2);
+  -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);
+}
+html:not(.mobile) #lyric-page .lp-desk-toggle .icon{width:15px;height:15px;color:rgba(255,255,255,.7)}
+html:not(.mobile) #lyric-page .lp-desk-toggle input{position:absolute;opacity:0;pointer-events:none}
+html:not(.mobile) #lyric-page .lp-desk-toggle .switch-ui{
+  width:34px;height:20px;border-radius:999px;background:rgba(255,255,255,.16);position:relative;transition:.2s;display:block;
+}
+html:not(.mobile) #lyric-page .lp-desk-toggle .switch-ui::after{
+  content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.2s;box-shadow:0 2px 5px rgba(0,0,0,.3);
+}
+html:not(.mobile) #lyric-page .lp-desk-toggle input:checked + .switch-ui{background:linear-gradient(135deg,#ff8a5e,#e8404f);box-shadow:0 4px 10px rgba(232,64,79,.3)}
+html:not(.mobile) #lyric-page .lp-desk-toggle input:checked + .switch-ui::after{left:16px}
+html:not(.mobile) #lyric-page .lp-top-right{display:flex;align-items:center;gap:9px}
+html:not(.mobile) #lyric-page .lp-icon-btn{
+  width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.75);
+  background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 22px rgba(0,0,0,.18);
+  -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);transition:.18s;cursor:pointer;
+}
+html:not(.mobile) #lyric-page .lp-icon-btn:hover{color:#fff;background:rgba(255,255,255,.17);border-color:rgba(255,255,255,.24)}
+html:not(.mobile) #lyric-page .lp-icon-btn .icon{width:16px;height:16px}
+html:not(.mobile) #lyric-page .focus-only{display:none!important}
+html:not(.mobile) #lyric-page.lp-focus .focus-only{display:inline-flex!important}
+html:not(.mobile) #lyric-page .lp-pill{
+  height:36px;padding:0 13px;border-radius:999px;align-items:center;gap:7px;font-size:11.5px;color:rgba(255,255,255,.82);
+  background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+}
+html:not(.mobile) #lyric-page .lp-pill:hover{background:rgba(255,255,255,.18);color:#fff}
+html:not(.mobile) #lyric-page .lp-pill .icon{width:15px;height:15px}
+
+/* 主内容两栏 */
+html:not(.mobile) #lyric-page .lp-content{
+  position:relative;z-index:3;height:calc(100vh - 74px);display:grid;
+  grid-template-columns:minmax(360px,40%) minmax(0,60%);align-items:center;
+  padding:0 56px 24px 64px;gap:24px;
+}
+html:not(.mobile) #lyric-page .lp-left{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;width:100%;
+}
+html:not(.mobile) #lyric-page .lp-disc-wrap{position:relative;width:340px;height:340px;display:flex;align-items:center;justify-content:center;flex:none}
+html:not(.mobile) #lyric-page .lp-glow{
+  position:absolute;width:420px;height:420px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,120,140,.32),rgba(255,110,90,.1) 48%,transparent 70%);
+  filter:blur(8px);animation:lp-breathe 6.8s ease-in-out infinite;
+}
+@keyframes lp-breathe{0%,100%{transform:scale(.96);opacity:.72}50%{transform:scale(1.06);opacity:1}}
+html:not(.mobile) #lyric-page .lp-disc{
+  position:relative;width:320px;height:320px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.055) 0 1px,transparent 1px 5px),
+    conic-gradient(from 210deg,#1b131a,#3a2330 8%,#120d14 18%,#3d2434 30%,#130d15 42%,#402537 55%,#140e17 68%,#38202e 82%,#1b131a 100%);
+  box-shadow:0 34px 70px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.14),inset 0 0 0 12px rgba(0,0,0,.28),inset 0 0 40px rgba(0,0,0,.6);
+  animation:lp-spin 26s linear infinite;animation-play-state:paused;
+}
+html:not(.mobile) #lyric-page .lp-disc.spinning{animation-play-state:running}
+@keyframes lp-spin{to{transform:rotate(360deg)}}
+html:not(.mobile) #lyric-page .lp-disc::before{content:"";position:absolute;inset:12px;border-radius:50%;border:1px solid rgba(255,255,255,.07)}
+html:not(.mobile) #lyric-page .lp-disc::after{
+  content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:screen;
+  background:conic-gradient(from 40deg,transparent 0 18%,rgba(255,255,255,.10) 22%,transparent 30% 52%,rgba(255,255,255,.06) 58%,transparent 66%);
+}
+html:not(.mobile) #lyric-page .lp-disc img{
+  position:relative;width:196px;height:196px;border-radius:50%;object-fit:cover;z-index:2;
+  border:2px solid rgba(255,255,255,.16);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.3);
+}
+html:not(.mobile) #lyric-page .lp-disc img[hidden]{display:none}
+html:not(.mobile) #lyric-page .lp-disc-ph{
+  position:absolute;width:196px;height:196px;border-radius:50%;display:grid;place-items:center;z-index:1;
+  background:linear-gradient(145deg,#ff8a5e,#b63c82);color:#fff;border:2px solid rgba(255,255,255,.16);
+}
+html:not(.mobile) #lyric-page .lp-disc-ph .icon{width:52px;height:52px;opacity:.85}
+html:not(.mobile) #lyric-page .lp-stylus{position:absolute;right:-4px;top:8px;width:118px;height:236px;transform-origin:76% 12%;transform:rotate(16deg);pointer-events:none;z-index:4}
+html:not(.mobile) #lyric-page .lp-stylus::before{
+  content:"";position:absolute;left:50px;top:0;width:30px;height:30px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.7),rgba(255,255,255,.16) 55%,rgba(255,255,255,.05));
+  border:1px solid rgba(255,255,255,.4);box-shadow:0 8px 18px rgba(0,0,0,.35);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+html:not(.mobile) #lyric-page .lp-stylus i{
+  position:absolute;left:62px;top:13px;width:5px;height:170px;border-radius:99px;display:block;transform:rotate(7deg);transform-origin:top;
+  background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(255,255,255,.72) 45%,rgba(255,255,255,.25));
+  box-shadow:0 4px 12px rgba(0,0,0,.35);
+}
+html:not(.mobile) #lyric-page .lp-stylus i::after{
+  content:"";position:absolute;left:-12px;bottom:-34px;width:30px;height:46px;border-radius:9px;transform:rotate(7deg);
+  background:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,.18));border:1px solid rgba(255,255,255,.5);
+  box-shadow:0 8px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.6);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+html:not(.mobile) #lyric-page .lp-float-note{
+  position:absolute;right:12px;bottom:18px;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:#fff;z-index:5;
+  background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,.1));border:1px solid rgba(255,255,255,.3);
+  box-shadow:0 12px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.45);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:lp-float 5.6s ease-in-out infinite;
+}
+@keyframes lp-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+html:not(.mobile) #lyric-page .lp-float-note .icon{width:20px;height:20px}
+html:not(.mobile) #lyric-page .lp-kicker{
+  font-size:10px;letter-spacing:2.4px;color:rgba(255,192,174,.72);font-weight:700;margin-top:16px;text-align:center;
+}
+html:not(.mobile) #lyric-page .lp-title{
+  font-size:28px;font-weight:800;line-height:1.18;letter-spacing:.2px;margin-top:8px;text-align:center;max-width:440px;
+  text-shadow:0 4px 24px rgba(0,0,0,.35);color:#fff;
+}
+html:not(.mobile) #lyric-page .lp-artist{
+  font-size:13px;color:rgba(255,255,255,.58);margin-top:6px;text-align:center;max-width:440px;
+}
+html:not(.mobile) #lyric-page .lp-progress{width:100%;max-width:392px;margin-top:18px}
+html:not(.mobile) #lyric-page .lp-times{display:flex;justify-content:space-between;font-size:10.5px;color:rgba(255,255,255,.44);font-variant-numeric:tabular-nums;margin-bottom:8px}
+html:not(.mobile) #lyric-page .lp-seek{height:18px;display:flex;align-items:center;cursor:pointer}
+html:not(.mobile) #lyric-page .lp-seek .slider-track{width:100%;height:5px;border-radius:999px;background:rgba(255,255,255,.15);position:relative;overflow:visible;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)}
+html:not(.mobile) #lyric-page .lp-seek .slider-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ffb07a,#ff6f8a 60%,#e8404f);box-shadow:0 0 14px rgba(255,120,120,.55)}
+html:not(.mobile) #lyric-page .lp-seek .slider-thumb{
+  width:12px;height:12px;border-radius:50%;background:#fff;border:none;
+  box-shadow:0 2px 10px rgba(0,0,0,.5),0 0 0 4px rgba(255,140,130,.2);transition:transform .15s;
+}
+html:not(.mobile) #lyric-page .lp-seek:hover .slider-thumb{transform:translate(-50%,-50%) scale(1.2)}
+html:not(.mobile) #lyric-page .lp-controls{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:16px}
+html:not(.mobile) #lyric-page .lp-ctrl{
+  width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.64);
+  border:1px solid transparent;transition:.18s;cursor:pointer;
+}
+html:not(.mobile) #lyric-page .lp-ctrl:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.12);color:#fff;transform:translateY(-1px)}
+html:not(.mobile) #lyric-page .lp-ctrl .icon{width:19px;height:19px}
+html:not(.mobile) #lyric-page .lp-ctrl.main{
+  width:62px;height:62px;border:none;color:#fff;
+  background:linear-gradient(145deg,#ffb07a 0%,#ff6d8a 42%,#e8404f 100%);
+  box-shadow:0 16px 34px rgba(232,64,79,.44),inset 0 2px 0 rgba(255,255,255,.45),inset 0 -3px 10px rgba(140,20,40,.28);
+}
+html:not(.mobile) #lyric-page .lp-ctrl.main:hover{transform:scale(1.05);filter:brightness(1.05);background:linear-gradient(145deg,#ffb07a 0%,#ff6d8a 42%,#e8404f 100%)}
+html:not(.mobile) #lyric-page .lp-ctrl.main .icon{width:24px;height:24px}
+html:not(.mobile) #lyric-page .lp-ctrl.liked{color:#ff6b76}
+html:not(.mobile) #lyric-page .lp-actions{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:16px;flex-wrap:wrap}
+html:not(.mobile) #lyric-page .lp-chip{
+  height:32px;padding:0 13px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;
+  border:1px solid rgba(255,255,255,.11);background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.03));
+  color:rgba(255,255,255,.65);font-size:11px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:.18s;
+}
+html:not(.mobile) #lyric-page .lp-chip:hover{color:#fff;background:rgba(255,255,255,.12)}
+html:not(.mobile) #lyric-page .lp-chip.on{color:#ffa38c;border-color:rgba(255,130,100,.34);background:rgba(255,110,90,.13)}
+html:not(.mobile) #lyric-page .lp-chip .icon{width:14px;height:14px}
+html:not(.mobile) #lyric-page .lp-chip.icon{width:32px;padding:0;justify-content:center}
+html:not(.mobile) #lyric-page .lp-vol{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 11px 0 0;border-radius:999px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09)}
+html:not(.mobile) #lyric-page .lp-vol .lp-chip.icon{background:transparent;border:none;box-shadow:none}
+html:not(.mobile) #lyric-page .lp-vol-bar{width:58px;height:3px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden}
+html:not(.mobile) #lyric-page .lp-vol-bar i{display:block;height:100%;width:60%;border-radius:999px;background:linear-gradient(90deg,#ffb07a,#ff6d8a)}
+
+/* 歌词区 */
+html:not(.mobile) #lyric-page .lp-right{
+  position:relative;height:100%;min-width:0;display:flex;flex-direction:column;justify-content:center;
+  padding:0 18px 0 30px;
+}
+html:not(.mobile) #lyric-page .lp-lyrics-head{
+  position:absolute;top:2px;left:56px;right:18px;display:flex;align-items:center;justify-content:space-between;z-index:4;
+}
+html:not(.mobile) #lyric-page .lp-lyrics-tag{
+  font-size:10px;letter-spacing:2.6px;color:rgba(255,255,255,.4);font-weight:700;display:flex;align-items:center;gap:8px;
+}
+html:not(.mobile) #lyric-page .lp-lyrics-tag::before{content:"";width:18px;height:1px;background:rgba(255,255,255,.3)}
+html:not(.mobile) #lyric-page .lp-lyrics-tools{display:flex;gap:8px}
+html:not(.mobile) #lyric-page .lp-tool{
+  height:28px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.045);color:rgba(255,255,255,.52);font-size:10.5px;transition:.18s;cursor:pointer;
+}
+html:not(.mobile) #lyric-page .lp-tool:hover{color:#fff;background:rgba(255,255,255,.1)}
+html:not(.mobile) #lyric-page .lp-tool.on{color:#ffb09a;border-color:rgba(255,140,110,.3);background:rgba(255,120,90,.11)}
+html:not(.mobile) #lyric-page .lp-lyrics-wrap{
+  position:relative;display:flex;align-items:center;gap:26px;height:min(580px,78vh);min-height:0;
+}
+html:not(.mobile) #lyric-page .lp-rail{
+  width:2px;height:44%;max-height:300px;border-radius:999px;flex:none;position:relative;
+  background:linear-gradient(180deg,transparent,rgba(255,255,255,.12) 18%,rgba(255,255,255,.12) 82%,transparent);
+}
+html:not(.mobile) #lyric-page .lp-rail i{
+  position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;
+  background:#ff9a84;box-shadow:0 0 0 4px rgba(255,140,120,.15),0 0 18px rgba(255,130,110,.85);
+}
+html:not(.mobile) #lyric-page .lp-lyrics{
+  position:relative;flex:1;min-width:0;height:100%;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
+  padding:0;text-align:left;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 17%,#000 82%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0%,#000 17%,#000 82%,transparent 100%);
+}
+html:not(.mobile) #lyric-page .lp-lyrics::-webkit-scrollbar{display:none}
+html:not(.mobile) #lyric-page .lp-inner{display:flex;flex-direction:column;gap:20px;align-items:flex-start}
+html:not(.mobile) #lyric-page .l-line{
+  position:relative;max-width:100%;padding:2px 0;cursor:pointer;opacity:.42;color:#fff;
+  font-size:22px;line-height:1.3;font-weight:700;letter-spacing:.1px;transition:.22s;transform-origin:left center;
+  border-radius:14px;
+}
+html:not(.mobile) #lyric-page .l-line:hover{opacity:.78}
+html:not(.mobile) #lyric-page .l-line.past{opacity:.24}
+html:not(.mobile) #lyric-page .l-line .l-trans{
+  display:block;font-size:12.5px;font-weight:400;color:rgba(255,255,255,.58);margin-top:5px;line-height:1.45;letter-spacing:.2px;
+}
+html:not(.mobile) #lyric-page .l-line.active{opacity:1;filter:none;padding:9px 0;transform:scale(1.01)}
+html:not(.mobile) #lyric-page .l-line.active::before{
+  content:"";position:absolute;left:-28px;right:-20px;top:0;bottom:0;z-index:-1;border-radius:20px;filter:blur(4px);
+  background:radial-gradient(60% 100% at 22% 50%,rgba(255,120,110,.17),transparent 72%);
+}
+html:not(.mobile) #lyric-page .l-line.active{
+  font-size:37px;color:#fff;text-shadow:0 0 34px rgba(255,150,160,.38),0 4px 24px rgba(0,0,0,.4);letter-spacing:.2px;
+}
+html:not(.mobile) #lyric-page .l-line.active .l-trans{font-size:15.5px;color:rgba(255,255,255,.82);margin-top:7px;font-weight:500}
+html:not(.mobile) #lyric-page .l-line.active::after{
+  content:"";display:block;width:42px;height:3px;border-radius:999px;margin-top:10px;
+  background:linear-gradient(90deg,#ffb07a,#ff6f8a);box-shadow:0 0 12px rgba(255,130,110,.6);
+}
+html:not(.mobile) #lyric-page.lp-hide-trans .l-trans{display:none!important}
+html:not(.mobile) #lyric-page .lp-empty{
+  position:absolute;inset:auto 0 0 0;top:50%;transform:translateY(-50%);text-align:center;padding:20px;color:rgba(255,255,255,.6);pointer-events:none;
+}
+html:not(.mobile) #lyric-page .lp-empty[hidden]{display:none!important}
+html:not(.mobile) #lyric-page .lp-empty-icon{
+  width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;color:rgba(255,255,255,.6);
+  background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.12);
+}
+html:not(.mobile) #lyric-page .lp-empty-title{font-size:15px;font-weight:700;color:#fff}
+html:not(.mobile) #lyric-page .lp-empty-sub{font-size:11.5px;color:rgba(255,255,255,.42);margin-top:6px}
+html:not(.mobile) #lyric-page .lp-lyric-hint{
+  position:absolute;bottom:-2px;left:56px;right:18px;display:flex;justify-content:space-between;gap:12px;
+  font-size:10px;color:rgba(255,255,255,.27);letter-spacing:.3px;pointer-events:none;
+}
+html:not(.mobile) #lyric-page .lp-lyric-hint b{font-weight:500;color:rgba(255,255,255,.44)}
+
+/* 专注歌词模式 */
+html:not(.mobile) #lyric-page .lp-focus-dock{display:none}
+html:not(.mobile) #lyric-page.lp-focus .lp-lyrics-tools #lp-focus2{display:none}
+html:not(.mobile) #lyric-page.lp-focus .lp-content{
+  grid-template-columns:1fr;padding:0 110px 100px;gap:0;
+}
+html:not(.mobile) #lyric-page.lp-focus .lp-left{display:none}
+html:not(.mobile) #lyric-page.lp-focus .lp-right{width:100%;max-width:980px;margin:0 auto;padding:0;align-items:stretch}
+html:not(.mobile) #lyric-page.lp-focus .lp-lyrics-wrap{width:100%;height:min(560px,70vh);justify-content:center;gap:34px}
+html:not(.mobile) #lyric-page.lp-focus .lp-rail{height:42%;max-height:260px}
+html:not(.mobile) #lyric-page.lp-focus .lp-inner{gap:24px}
+html:not(.mobile) #lyric-page.lp-focus .l-line{font-size:28px}
+html:not(.mobile) #lyric-page.lp-focus .l-line .l-trans{font-size:14px}
+html:not(.mobile) #lyric-page.lp-focus .l-line.active{padding:14px 0}
+html:not(.mobile) #lyric-page.lp-focus .l-line.active{font-size:46px}
+html:not(.mobile) #lyric-page.lp-focus .l-line.active .l-trans{font-size:18px;margin-top:9px}
+html:not(.mobile) #lyric-page.lp-focus .l-line.active::after{width:52px;height:3px;margin-top:13px}
+html:not(.mobile) #lyric-page.lp-focus .lp-lyrics-head{left:36px;right:0}
+html:not(.mobile) #lyric-page.lp-focus .lp-lyrics-tag::after{content:" · 专注模式";color:rgba(255,190,165,.58)}
+html:not(.mobile) #lyric-page.lp-focus .lp-lyric-hint{left:36px;right:0;bottom:-4px}
+html:not(.mobile) #lyric-page.lp-focus .lp-focus-dock{
+  position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;
+  width:min(760px,calc(100vw - 150px));height:74px;border-radius:22px;display:flex;align-items:center;gap:13px;padding:0 15px 0 12px;
+  background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.045) 58%,rgba(255,255,255,.075));
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 22px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.24);
+  -webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+}
+html:not(.mobile) #lyric-page .lp-fd-cover{
+  width:48px;height:48px;border-radius:13px;overflow:hidden;flex:none;position:relative;display:grid;place-items:center;
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 18px rgba(0,0,0,.35);background:linear-gradient(145deg,#ff8a5e,#b63c82);
+}
+html:not(.mobile) #lyric-page .lp-fd-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+html:not(.mobile) #lyric-page .lp-fd-meta{width:148px;flex:none;min-width:0}
+html:not(.mobile) #lyric-page .lp-fd-meta b{display:block;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+html:not(.mobile) #lyric-page .lp-fd-meta span{display:block;font-size:10.5px;color:rgba(255,255,255,.44);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:not(.mobile) #lyric-page .lp-fd-progress{flex:1;min-width:0;display:flex;align-items:center;gap:9px;font-size:10px;color:rgba(255,255,255,.4);font-variant-numeric:tabular-nums}
+html:not(.mobile) #lyric-page .lp-fd-bar{flex:1;height:4px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+html:not(.mobile) #lyric-page .lp-fd-bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#ffb07a,#ff6f8a)}
+html:not(.mobile) #lyric-page .lp-fd-controls{display:flex;align-items:center;gap:5px;flex:none}
+html:not(.mobile) #lyric-page .lp-fd-btn{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.7);
+  border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.06);transition:.16s;
+}
+html:not(.mobile) #lyric-page .lp-fd-btn:hover{color:#fff;background:rgba(255,255,255,.13)}
+html:not(.mobile) #lyric-page .lp-fd-btn .icon{width:15px;height:15px}
+html:not(.mobile) #lyric-page .lp-fd-btn.main{
+  width:42px;height:42px;border:none;color:#fff;background:linear-gradient(145deg,#ffb07a,#e8404f);
+  box-shadow:0 10px 22px rgba(232,64,79,.4),inset 0 1px 0 rgba(255,255,255,.38);
+}
+html:not(.mobile) #lyric-page .lp-fd-btn.main .icon{width:17px;height:17px}
+html:not(.mobile) #lyric-page .lp-fd-btn.liked{color:#ff6b76}
+
+/* 小屏桌面适配 */
+@media (max-width:1180px){
+  html:not(.mobile) #lyric-page .lp-content{padding:0 34px 20px 40px;gap:14px}
+  html:not(.mobile) #lyric-page .lp-disc-wrap{width:280px;height:280px}
+  html:not(.mobile) #lyric-page .lp-disc{width:262px;height:262px}
+  html:not(.mobile) #lyric-page .lp-disc img,html:not(.mobile) #lyric-page .lp-disc-ph{width:162px;height:162px}
+  html:not(.mobile) #lyric-page .lp-glow{width:340px;height:340px}
+  html:not(.mobile) #lyric-page .lp-title{font-size:23px}
+  html:not(.mobile) #lyric-page .l-line.active{font-size:31px}
+  html:not(.mobile) #lyric-page.lp-focus .lp-content{padding:0 56px 96px}
+  html:not(.mobile) #lyric-page.lp-focus .l-line.active{font-size:38px}
+}
+@media (max-height:760px){
+  html:not(.mobile) #lyric-page .lp-disc-wrap{width:260px;height:260px}
+  html:not(.mobile) #lyric-page .lp-disc{width:246px;height:246px}
+  html:not(.mobile) #lyric-page .lp-disc img,html:not(.mobile) #lyric-page .lp-disc-ph{width:150px;height:150px}
+  html:not(.mobile) #lyric-page .lp-glow{width:320px;height:320px}
+  html:not(.mobile) #lyric-page .lp-kicker{margin-top:8px}
+  html:not(.mobile) #lyric-page .lp-title{font-size:22px;margin-top:5px}
+  html:not(.mobile) #lyric-page .lp-progress{margin-top:10px}
+  html:not(.mobile) #lyric-page .lp-controls{margin-top:8px}
+  html:not(.mobile) #lyric-page .lp-actions{margin-top:9px}
+  html:not(.mobile) #lyric-page .lp-lyric-hint{display:none}
+}
+
+/* 移动端隐藏桌面端新增的歌词控件（由 mobile.css 接管） */
+html.mobile .lp-kicker,html.mobile .lp-actions,html.mobile .lp-lyrics-head,html.mobile .lp-lyric-hint,
+html.mobile .lp-focus-dock,html.mobile .lp-float-note,html.mobile #lp-queue,html.mobile #lp-focus-back,
+html.mobile #lp-queue-chip,html.mobile .lp-progress{display:none!important}
+

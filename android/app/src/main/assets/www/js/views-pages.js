@@ -419,7 +419,7 @@
           '<div class="hero-text">' +
             '<div class="hero-kicker">Music · 为你营造</div>' +
             '<h1 class="hero-title">懂你的听歌口味<span class="d-only">，也带你发现新声音</span><span class="m-only"><br>也带你发现新声音</span></h1>' +
-            '<p class="hero-sub m-only">基于 ' + likedList.length + ' 首红心歌曲，持续更新的专属推荐</p>' +
+            '<p class="hero-sub">基于 ' + likedList.length + ' 首红心歌曲，持续更新的专属推荐</p>' +
             '<div class="hero-actions">' +
               '<button class="btn lg white" data-action="go-reco">' + icon('play') + '开始随心喜欢' + icon('right', 'm-hero-arrow') + '</button>' +
               '<button class="btn lg glass' + (heartOn ? ' on' : '') + '" data-action="toggle-heart" data-heart-toggle>' + icon('heart-pulse') + '<span data-heart-label>' + heartLabel + '</span></button>' +
@@ -439,7 +439,12 @@
             '<button class="m-reco-refresh" type="button" data-reco-refresh="1">' + icon('refresh') + '重新分析</button>' +
           '</div>' +
           '<div class="section-head"><h2 class="section-title">' + icon('spark') + '<span class="d-only">推荐音乐</span><span class="m-only">为你推荐</span></h2>' +
+            '<button class="section-more d-only" type="button" data-action="go-reco">查看全部 ' + icon('right') + '</button>' +
             '<button class="section-more m-only m-more-btn" type="button" data-m-reco-open>查看全部 ' + icon('right') + '</button></div>' +
+          '<div class="d-reco-head">' +
+            '<div class="d-reco-head-left"><button class="d-reco-back" type="button" data-action="reco-close" title="返回发现页">' + icon('back') + '</button><strong>推荐音乐</strong></div>' +
+            '<button class="d-reco-reseed" type="button" data-reco-refresh="1">' + icon('refresh') + '重新分析</button>' +
+          '</div>' +
           '<div class="reco-tabs" id="reco-tabs">' + RECO_TABS.map(t =>
             '<button class="reco-tab" data-tab="' + t.id + '">' + icon(t.icon) + esc(t.label) + '</button>').join('') + '</div>' +
           '<div class="reco-desc" id="reco-desc"></div>' +
@@ -718,8 +723,19 @@
           reco.tab = 'taste';
           paintRecoHead();
           loadReco(false);
+          if (!document.documentElement.classList.contains('mobile')) {
+            const inner = el.querySelector('.view-inner');
+            if (inner) inner.classList.add('reco-focus');
+            const view = document.querySelector('#view');
+            if (view) view.scrollTop = 0;
+            return;
+          }
           const sec = el.querySelector('#reco-section');
           if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        else if (action === 'reco-close') {
+          const inner = el.querySelector('.view-inner');
+          if (inner) inner.classList.remove('reco-focus');
         }
         return;
       }

@@ -1237,6 +1237,15 @@ html.mobile #lyric-page .lp-icon-btn{
   -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 8px 20px rgba(0,0,0,.22);
 }
+html.mobile #lyric-page #lp-close{
+  width:42px;height:42px;padding:0;border-radius:50%;justify-content:center;gap:0;
+  background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14);
+  color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 20px rgba(0,0,0,.22);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+}
+html.mobile #lyric-page #lp-close .icon{width:20px;height:20px}
+html.mobile #lyric-page #lp-close .lp-collapse-label,
+html.mobile #lyric-page #lp-close .lp-collapse-tip{display:none !important}
 html.mobile #lyric-page .lp-content{
   padding:calc(var(--safe-top) + 62px) 22px calc(var(--safe-bottom) + 184px);
 }
@@ -1512,6 +1521,7 @@ html.mobile .section-more{
   display:inline-flex !important;align-items:center;gap:2px;font-weight:500;
 }
 html.mobile .section-more .icon{width:12px;height:12px}
+html.mobile .section-more.d-only{display:none !important}
 html.mobile #disc-section .section-more{display:none !important}
 html.mobile .m-more-btn{background:none !important;border:none !important;padding:0 !important}
 
