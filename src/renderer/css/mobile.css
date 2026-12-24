@@ -1320,29 +1320,31 @@ html.mobile #lyric-page .lp-ctrl.main .icon{width:29px;height:29px}
 /* ================= 界面重设计（黑曜暗红 · 四屏统一） ================= */
 html.mobile{
   --m-bg:#08080b;
-  --m-surface:#131218;
-  --m-surface-2:#1a191f;
-  --m-surface-3:#23222b;
-  --m-border:rgba(255,255,255,.075);
-  --m-border-2:rgba(255,255,255,.13);
+  --m-surface:linear-gradient(150deg,rgba(255,255,255,.125),rgba(255,255,255,.05) 55%,rgba(255,255,255,.075));
+  --m-surface-2:linear-gradient(150deg,rgba(255,255,255,.105),rgba(255,255,255,.045));
+  --m-surface-3:rgba(255,255,255,.15);
+  --m-border:rgba(255,255,255,.15);
+  --m-border-2:rgba(255,255,255,.25);
   --m-fg:#ffffff;
   --m-fg-2:rgba(255,255,255,.66);
   --m-fg-3:rgba(255,255,255,.40);
   --m-grad:linear-gradient(100deg,#ff8a5e 0%,#e53e55 72%);
   --m-grad-soft:linear-gradient(145deg,#ff8a5e,#e33d55);
-  --m-shadow:0 14px 32px rgba(0,0,0,.38);
+  --m-glass-blur:blur(26px) saturate(180%);
+  --m-shadow:0 14px 34px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.24), inset 0 -1px 0 rgba(255,255,255,.04);
 }
 html.mobile[data-theme="light"]{
   --m-bg:#f5f6f9;
-  --m-surface:#ffffff;
-  --m-surface-2:#f0f1f5;
-  --m-surface-3:#e8eaf0;
-  --m-border:rgba(15,20,40,.08);
-  --m-border-2:rgba(15,20,40,.14);
+  --m-surface:linear-gradient(150deg,rgba(255,255,255,.78),rgba(255,255,255,.54) 55%,rgba(255,255,255,.62));
+  --m-surface-2:linear-gradient(150deg,rgba(255,255,255,.68),rgba(255,255,255,.46));
+  --m-surface-3:rgba(255,255,255,.88);
+  --m-border:rgba(255,255,255,.82);
+  --m-border-2:rgba(255,255,255,.95);
   --m-fg:#14151c;
   --m-fg-2:rgba(20,22,35,.66);
   --m-fg-3:rgba(20,22,35,.42);
-  --m-shadow:0 12px 28px rgba(30,35,70,.10);
+  --m-glass-blur:blur(26px) saturate(160%);
+  --m-shadow:0 14px 34px rgba(50,60,110,.10), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.35);
 }
 html.mobile .m-only{display:revert !important}
 html.mobile .d-only{display:none !important}
@@ -2005,4 +2007,132 @@ html.mobile #titlebar.has-back .m-back{
 }
 html.mobile[data-m-route="settings"] .view-inner,
 html.mobile[data-m-route="sources"] .view-inner{padding-top:12px !important}
+
+/* ================= 液态玻璃材质还原（与新四屏布局融合） ================= */
+html.mobile[data-theme="dark"] body{
+  background:
+    radial-gradient(72% 46% at 4% -6%,rgba(255,94,66,.30),transparent 68%),
+    radial-gradient(56% 42% at 106% 30%,rgba(190,56,108,.22),transparent 72%),
+    radial-gradient(64% 46% at 8% 104%,rgba(255,124,74,.14),transparent 72%),
+    var(--m-bg) !important;
+}
+html.mobile[data-theme="light"] body{
+  background:
+    radial-gradient(72% 46% at 4% -6%,rgba(255,146,112,.20),transparent 68%),
+    radial-gradient(56% 42% at 106% 30%,rgba(178,124,206,.14),transparent 72%),
+    radial-gradient(64% 46% at 8% 104%,rgba(255,170,128,.12),transparent 72%),
+    var(--m-bg) !important;
+}
+html.mobile .search-box,
+html.mobile .hero,
+html.mobile .pl-card,
+html.mobile .disc-card,
+html.mobile .reco-panel,
+html.mobile .reco-panel .reco-meta,
+html.mobile .search-suggest,
+html.mobile .empty-icon,
+html.mobile .list-hero,
+html.mobile .view-inner > .track-table,
+html.mobile #search-body > .track-table,
+html.mobile .list-page > .track-table,
+html.mobile .mine-profile-card,
+html.mobile .mine-stats,
+html.mobile .mine-empty-card,
+html.mobile .mine-pl,
+html.mobile .mine-set-card,
+html.mobile .mine-topbar-btn,
+html.mobile .m-reco-back,
+html.mobile .m-reco-refresh,
+html.mobile #titlebar.has-back .m-back{
+  -webkit-backdrop-filter:var(--m-glass-blur) !important;
+  backdrop-filter:var(--m-glass-blur) !important;
+  box-shadow:var(--m-shadow) !important;
+}
+html.mobile .reco-tab,
+html.mobile .reco-refresh,
+html.mobile .reco-panel .reco-meta,
+html.mobile .seed-tag,
+html.mobile .hot-word,
+html.mobile .search-tab,
+html.mobile .suggest-chip,
+html.mobile .btn.ghost,
+html.mobile .btn.glass,
+html.mobile .m-pl-ic,
+html.mobile .mine-set-ic,
+html.mobile .mine-mini-btn,
+html.mobile .mine-empty-btn,
+html.mobile .mine-topbar-btn,
+html.mobile .m-reco-back,
+html.mobile .m-reco-refresh,
+html.mobile .src-health-chip,
+html.mobile .src-health-refresh{
+  -webkit-backdrop-filter:blur(16px) saturate(170%) !important;
+  backdrop-filter:blur(16px) saturate(170%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 4px 12px rgba(0,0,0,.14) !important;
+}
+html.mobile[data-theme="light"] .reco-tab,
+html.mobile[data-theme="light"] .reco-refresh,
+html.mobile[data-theme="light"] .seed-tag,
+html.mobile[data-theme="light"] .hot-word,
+html.mobile[data-theme="light"] .search-tab,
+html.mobile[data-theme="light"] .suggest-chip,
+html.mobile[data-theme="light"] .btn.ghost,
+html.mobile[data-theme="light"] .btn.glass,
+html.mobile[data-theme="light"] .m-pl-ic,
+html.mobile[data-theme="light"] .mine-set-ic,
+html.mobile[data-theme="light"] .mine-mini-btn,
+html.mobile[data-theme="light"] .src-health-chip,
+html.mobile[data-theme="light"] .src-health-refresh{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 4px 14px rgba(50,60,110,.10) !important;
+}
+html.mobile .mine-empty-btn{box-shadow:0 8px 18px rgba(229,62,85,.26), inset 0 1px 0 rgba(255,255,255,.32) !important}
+html.mobile .hero{
+  background:
+    radial-gradient(120% 130% at 8% 0%,rgba(255,104,76,.34),transparent 58%),
+    linear-gradient(152deg,rgba(78,30,38,.72) 0%,rgba(34,28,38,.56) 58%,rgba(18,18,24,.46) 100%) !important;
+  -webkit-backdrop-filter:blur(28px) saturate(180%) !important;
+  backdrop-filter:blur(28px) saturate(180%) !important;
+}
+html.mobile[data-theme="light"] .hero{
+  background:
+    radial-gradient(120% 130% at 8% 0%,rgba(255,120,90,.24),transparent 58%),
+    linear-gradient(152deg,rgba(255,255,255,.80) 0%,rgba(251,245,247,.58) 100%) !important;
+  -webkit-backdrop-filter:blur(28px) saturate(160%) !important;
+  backdrop-filter:blur(28px) saturate(160%) !important;
+}
+html.mobile .hero .btn.lg.white{
+  box-shadow:0 10px 22px rgba(229,62,85,.28), inset 0 1px 0 rgba(255,255,255,.4) !important;
+}
+html.mobile .view-inner > .track-table,
+html.mobile #search-body > .track-table,
+html.mobile .list-page > .track-table,
+html.mobile .mine-stats,
+html.mobile .mine-empty-card{
+  background:var(--m-surface) !important;
+}
+html.mobile .track-row.active{
+  background:linear-gradient(100deg,rgba(255,104,80,.20),rgba(229,62,85,.08)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+}
+html.mobile #m-tabbar,
+html.mobile #playerbar{
+  background:var(--m-surface) !important;
+  -webkit-backdrop-filter:blur(30px) saturate(185%) !important;
+  backdrop-filter:blur(30px) saturate(185%) !important;
+  box-shadow:0 18px 38px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.24), inset 0 0 0 1px rgba(255,255,255,.04) !important;
+}
+html.mobile[data-theme="light"] #m-tabbar,
+html.mobile[data-theme="light"] #playerbar{
+  box-shadow:0 18px 38px rgba(50,60,110,.14), inset 0 1px 0 rgba(255,255,255,.95) !important;
+}
+html.mobile #playerbar .pb-play{
+  box-shadow:0 8px 20px rgba(229,62,85,.34), inset 0 1px 0 rgba(255,255,255,.38) !important;
+}
+html.mobile .m-avatar,
+html.mobile .m-head-logo{
+  box-shadow:0 8px 18px rgba(229,62,85,.26), inset 0 1px 0 rgba(255,255,255,.36) !important;
+}
+html.mobile .mine-avatar{
+  box-shadow:0 8px 18px rgba(229,62,85,.24), inset 0 1px 0 rgba(255,255,255,.34) !important;
+}
 
