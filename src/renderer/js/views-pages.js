@@ -403,23 +403,48 @@
         '</div>' +
         '<div class="pl-name">' + esc(c.name) + '</div>' +
         '<div class="pl-meta">' + esc(c.meta) + '</div>' +
+        '<div class="m-pl-mini">' +
+          '<span class="m-pl-ic">' + icon(c.icon) + '</span>' +
+          '<span class="m-pl-text"><strong>' + esc(c.name.replace('我喜欢的音乐', '我喜欢的').replace('本地音乐', '本地音乐')) + '</strong><em>' + c.count + ' 首</em></span>' +
+          '<span class="m-pl-arrow">' + icon('right') + '</span>' +
+        '</div>' +
       '</div>'
     ).join('');
 
-    const heartLabel = heartOn ? '心动模式已开启' : '开启心动模式';
+    const heartLabel = heartOn ? '心动模式 · 已开启' : '开启心动模式';
 
     el.innerHTML =
       '<div class="view-inner">' +
         '<section class="hero">' +
           '<div class="hero-text">' +
-            '<div class="hero-kicker">Music · 推荐音乐</div>' +
-            '<h1 class="hero-title">懂你的听歌口味，也带你发现新声音</h1>' +
+            '<div class="hero-kicker">Music · 为你营造</div>' +
+            '<h1 class="hero-title">懂你的听歌口味<span class="d-only">，也带你发现新声音</span><span class="m-only"><br>也带你发现新声音</span></h1>' +
+            '<p class="hero-sub m-only">基于 ' + likedList.length + ' 首红心歌曲，持续更新的专属推荐</p>' +
             '<div class="hero-actions">' +
-              '<button class="btn lg white" data-action="go-reco">' + icon('spark') + '开始猜你喜欢</button>' +
+              '<button class="btn lg white" data-action="go-reco">' + icon('play') + '开始随心喜欢' + icon('right', 'm-hero-arrow') + '</button>' +
               '<button class="btn lg glass' + (heartOn ? ' on' : '') + '" data-action="toggle-heart" data-heart-toggle>' + icon('heart-pulse') + '<span data-heart-label>' + heartLabel + '</span></button>' +
             '</div>' +
           '</div>' +
           '<div class="hero-art' + (playing ? ' playing' : '') + '"><div class="hero-vinyl"></div><div class="hero-note">' + icon('music') + '</div></div>' +
+        '</section>' +
+        '<section class="section" id="pl-section">' +
+          '<div class="section-head"><h2 class="section-title">' + icon('playlist') + '<span class="d-only">推荐歌单</span><span class="m-only">我的音乐</span></h2>' +
+            '<span class="section-more m-only">常用入口 ' + icon('right') + '</span></div>' +
+          '<div class="pl-grid">' + cardHtml + '</div>' +
+        '</section>' +
+        '<section class="section" id="reco-section">' +
+          '<div class="m-reco-head m-only">' +
+            '<button class="m-reco-back" type="button" data-m-reco-close aria-label="返回">' + icon('back') + '</button>' +
+            '<div class="m-reco-title">推荐音乐</div>' +
+            '<button class="m-reco-refresh" type="button" data-reco-refresh="1">' + icon('refresh') + '重新分析</button>' +
+          '</div>' +
+          '<div class="section-head"><h2 class="section-title">' + icon('spark') + '<span class="d-only">推荐音乐</span><span class="m-only">为你推荐</span></h2>' +
+            '<button class="section-more m-only m-more-btn" type="button" data-m-reco-open>查看全部 ' + icon('right') + '</button></div>' +
+          '<div class="reco-tabs" id="reco-tabs">' + RECO_TABS.map(t =>
+            '<button class="reco-tab" data-tab="' + t.id + '">' + icon(t.icon) + esc(t.label) + '</button>').join('') + '</div>' +
+          '<div class="reco-desc" id="reco-desc"></div>' +
+          '<div class="reco-tools" id="reco-tools"></div>' +
+          '<div class="reco-body" id="reco-body"><div class="loading-box"><div class="spinner"></div><span>正在准备推荐…</span></div></div>' +
         '</section>' +
         '<section class="section" id="disc-section">' +
           '<div class="section-head"><h2 class="section-title">' + icon('spark') + '发现灵感</h2>' +
@@ -433,18 +458,6 @@
             '</button>';
           }).join('') + '</div>' +
           '<div class="disc-panel" id="disc-panel" hidden></div>' +
-        '</section>' +
-        '<section class="section" id="pl-section">' +
-          '<div class="section-head"><h2 class="section-title">' + icon('playlist') + '推荐歌单</h2></div>' +
-          '<div class="pl-grid">' + cardHtml + '</div>' +
-        '</section>' +
-        '<section class="section" id="reco-section">' +
-          '<div class="section-head"><h2 class="section-title">' + icon('spark') + '推荐音乐</h2></div>' +
-          '<div class="reco-tabs" id="reco-tabs">' + RECO_TABS.map(t =>
-            '<button class="reco-tab" data-tab="' + t.id + '">' + icon(t.icon) + esc(t.label) + '</button>').join('') + '</div>' +
-          '<div class="reco-desc" id="reco-desc"></div>' +
-          '<div class="reco-tools" id="reco-tools"></div>' +
-          '<div class="reco-body" id="reco-body"><div class="loading-box"><div class="spinner"></div><span>正在准备推荐…</span></div></div>' +
         '</section>' +
       '</div>';
 
@@ -890,7 +903,7 @@
     };
 
     const head = '<div class="page-head"><div><h1 class="page-title">搜索</h1><p class="page-sub">在顶部搜索框输入关键词后按回车；各平台使用内置公开检索接口，播放链接由已启用的自定义音源解析</p></div></div>';
-    const tabsHtml = '<div class="search-tabs" id="search-tabs">' + platforms.map(p =>
+    const tabsHtml = '<div class="m-scope-label m-only"><span>搜索范围</span><em>选择音源后进行检索</em></div><div class="search-tabs" id="search-tabs">' + platforms.map(p =>
       '<button class="search-tab' + (p.id === platform ? ' active' : '') + '" data-platform="' + esc(p.id) + '">' + icon(p.id === 'demo' ? 'spark' : 'globe') + esc(p.name) + '</button>'
     ).join('') + '</div>';
     const healthBar = platform === 'demo' ? '' : healthStripHtml(platforms, platform);
@@ -903,7 +916,7 @@
           '<div class="search-meta">' + icon('spark') + '示例音源 · 共 ' + demo.length + ' 首 · 离线可用，可直接播放体验</div>' +
           (demo.length ? V.trackTableHtml(demo, {}) : V.emptyHtml('music', '示例音源暂无歌曲', '')) + '</div>';
       } else {
-        const suggestions = ['凌晨三点的城市', '纸飞机飞过夏天', '潮汐来信', '雨夜便利店', '周杰伦 晴天', '海阔天空', '夜曲'];
+        const suggestions = ['凌晨三点的城市', '晚风飞过夏天', '来份乐队', '周杰伦 晴天', '海阔天空', '夜曲', '梁博'];
         el.innerHTML = '<div class="view-inner">' + head + tabsHtml + healthBar +
           V.emptyHtml('search', '输入歌名、歌手或专辑开始搜索', '在顶部搜索框输入关键词后按回车；也可以点击下方推荐词快速搜索') +
           '<div class="search-suggest"><div class="section-title" style="font-size:15px">' + icon('spark') + '试试搜索</div><div class="suggest-chips">' +

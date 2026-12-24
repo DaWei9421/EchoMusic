@@ -377,7 +377,7 @@
         '</div>' +
         '<div class="tr-main">' +
           '<div class="tr-cover"><img src="' + esc(U.trackCover(t)) + '" alt="" draggable="false" loading="lazy" decoding="async"></div>' +
-          '<div class="tr-title-wrap"><div class="tr-name" title="' + esc(t.name) + '">' + esc(t.name) + '</div><div class="tr-tags">' + tags + '</div></div>' +
+          '<div class="tr-title-wrap"><div class="tr-name" title="' + esc(t.name) + '">' + esc(t.name) + '</div><div class="tr-martist">' + esc(t.artist || '') + '</div><div class="tr-tags">' + tags + '</div></div>' +
         '</div>' +
         '<div class="tr-artist" title="' + esc(t.artist || '') + '">' + esc(t.artist) + '</div>' +
         '<div class="tr-album" title="' + esc(t.album || '') + '">' + esc(t.album || '—') + '</div>' +

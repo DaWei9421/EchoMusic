@@ -1084,3 +1084,6 @@ html[data-theme="light"] .stat-card,
 html[data-theme="light"] .about-card{
   box-shadow:0 14px 34px rgba(50,60,110,.10), inset 0 1px 0 rgba(255,255,255,.9);
 }
+
+/* 仅移动端重设计使用的元素，桌面端隐藏 */
+.m-only,.m-pl-mini,.m-hero-arrow,.tr-martist{display:none !important}

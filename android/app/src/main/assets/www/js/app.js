@@ -351,7 +351,7 @@
       heartBtn.title = heartOn ? '心动模式已开启（点击关闭）' : '心动模式：网易云心动推荐（需登录网易云账号）';
       heartBtn.innerHTML = icon(heartOn ? 'heart-fill' : 'heart-pulse');
     }
-    document.querySelectorAll('[data-heart-label]').forEach(n => { n.textContent = heartOn ? '心动模式已开启' : '开启心动模式'; });
+    document.querySelectorAll('[data-heart-label]').forEach(n => { n.textContent = heartOn ? '心动模式 · 已开启' : '开启心动模式'; });
     document.querySelectorAll('[data-heart-toggle]').forEach(n => n.classList.toggle('on', heartOn));
 
     const desk = $('#pb-desk');
@@ -592,6 +592,7 @@
     const page = $('#lyric-page');
     if (!page) return;
     lyricOpen = true;
+    document.documentElement.classList.add('m-player-open');
     page.classList.add('open');
     syncLyricMeta();
     renderLyricPage();
@@ -600,6 +601,7 @@
   function closeLyricPage() {
     const page = $('#lyric-page');
     lyricOpen = false;
+    document.documentElement.classList.remove('m-player-open');
     if (page) page.classList.remove('open');
   }
 

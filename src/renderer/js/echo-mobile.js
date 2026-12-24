@@ -129,6 +129,15 @@
   };
   const prevBack = window.__echoMobileBack;
   window.__echoMobileBack = function () {
+    try {
+      const root = document.documentElement;
+      if (root.classList.contains('m-reco-open')) {
+        root.classList.remove('m-reco-open');
+        const v = document.getElementById('view');
+        if (v) { try { v.scrollTo({ top: 0, behavior: 'auto' }); } catch (err) { v.scrollTop = 0; } }
+        return true;
+      }
+    } catch (e) { /* ignore */ }
     try { if (prevBack && prevBack()) return true; } catch (e) { /* ignore */ }
     try { return !!ui.handleBack(); } catch (e) { return false; }
   };
@@ -240,6 +249,25 @@
         }
       });
     }
+    if (!q('.m-head', tb)) {
+      const head = document.createElement('div');
+      head.className = 'm-head';
+      const h = new Date().getHours();
+      const greet = h < 6 ? '夜深了，听点安静的吧' : (h < 12 ? '早上好，今天想听点什么？' : (h < 18 ? '下午好，来点喜欢的音乐' : '晚上好，今天想听点什么？'));
+      head.innerHTML =
+        '<span class="m-head-logo">' + icon('music') + '</span>' +
+        '<span class="m-head-text"><strong>发现音乐</strong><em>' + greet + '</em></span>' +
+        '<button type="button" class="m-avatar" data-m-avatar aria-label="我的">M</button>';
+      const sw = q('.search-wrap', tb);
+      tb.insertBefore(head, sw || tb.firstChild);
+      if (sw && !q('.m-search-cancel', tb)) {
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'm-search-cancel';
+        cancel.textContent = '取消';
+        tb.insertBefore(cancel, sw.nextSibling);
+      }
+    }
     if (!q('#m-tabbar')) {
       const nav = document.createElement('nav');
       nav.id = 'm-tabbar';
@@ -265,6 +293,11 @@
         if (E.app && E.app.navigate) E.app.navigate({ name: name });
       });
     }
+    // 将全屏层提升到 body 直属，避免被 #app 的层叠上下文压在悬浮导航栏下方
+    ['lyric-page', 'queue-drawer'].forEach(function (id) {
+      const el = q('#' + id);
+      if (el && el.parentNode !== document.body) document.body.appendChild(el);
+    });
     const pb = q('#playerbar');
     if (pb && !q('#m-mini-prog', pb)) {
       const prog = document.createElement('div');
@@ -340,6 +373,7 @@
       ui.lastRoute = route;
       const root = document.documentElement;
       if (root.getAttribute('data-m-route') !== route) root.setAttribute('data-m-route', route);
+      if (route !== 'discover') root.classList.remove('m-reco-open');
       try { if (window.E && E.util && E.util.closeContextMenu) E.util.closeContextMenu(); } catch (e) { /* ignore */ }
     }
     const tab = isRoot(route) ? route : 'mine';
@@ -350,6 +384,25 @@
     });
     const tb = q('#titlebar');
     if (tb) tb.classList.toggle('has-back', !isRoot(route));
+    // 顶栏问候语 / 头像随路由与登录状态更新
+    const ne = window.EchoNetEase;
+    const st = (ne && ne.status) ? ne.status() : {};
+    const nick = st && st.loggedIn && st.profile ? (st.profile.nickname || '') : '';
+    const av = q('#titlebar .m-avatar');
+    if (av) av.textContent = ((nick || 'M').trim().slice(0, 1) || 'M').toUpperCase();
+    const headTitle = q('#titlebar .m-head-text strong');
+    const headSub = q('#titlebar .m-head-text em');
+    if (headTitle && headSub) {
+      if (route === 'liked') {
+        const n = (window.E && E.views && E.views.likedDisplayList) ? E.views.likedDisplayList().length : 0;
+        headTitle.textContent = '我喜欢的音乐';
+        headSub.textContent = '共 ' + n + ' 首喜欢的歌曲';
+      } else {
+        const h = new Date().getHours();
+        headTitle.textContent = '发现音乐';
+        headSub.textContent = h < 6 ? '夜深了，听点安静的吧' : (h < 12 ? '早上好，今天想听点什么？' : (h < 18 ? '下午好，来点喜欢的音乐' : '晚上好，今天想听点什么？'));
+      }
+    }
     const center = function () {
       centerActive('#search-tabs', '#search-tabs .search-tab.active');
       centerActive('#view .list-tabs', '#view .list-tabs .list-tab.active');
@@ -421,29 +474,35 @@
     const avatar = loggedIn && p.avatarUrl
       ? '<img class="mine-avatar-img" src="' + esc(p.avatarUrl) + '" alt="" onerror="this.remove()">'
       : '';
+    const initial = loggedIn ? String(p.nickname || 'M').trim().slice(0, 1).toUpperCase() : 'M';
+    const topBar =
+      '<div class="mine-topbar">' +
+        '<div class="mine-topbar-title">我的</div>' +
+        '<button type="button" class="mine-topbar-btn" data-m-nav="settings" aria-label="设置">' + icon('gear') + '</button>' +
+      '</div>';
     const head =
-      '<div class="mine-head' + (loggedIn ? ' logged' : '') + '" data-m-login="1">' +
-        '<div class="mine-avatar">' + icon('user') + avatar + '</div>' +
+      '<div class="mine-profile-card' + (loggedIn ? ' logged' : '') + '" data-m-login="1">' +
+        '<div class="mine-avatar">' + (avatar || '<span class="mine-avatar-initial">' + esc(initial) + '</span>') + '</div>' +
         '<div class="mine-user">' +
           '<div class="mine-name">' + esc(loggedIn ? (p.nickname || '网易云用户') : '点击登录网易云账号') + '</div>' +
-          '<div class="mine-sub">' + (loggedIn ? ('UID ' + esc(p.uid || '—') + ' · 红心与网易云同步') : '登录后同步「我喜欢的音乐」与心动推荐') + '</div>' +
+          '<div class="mine-sub">' + (loggedIn ? ('UID ' + esc(p.uid || '—')) : '登录后同步红心与心动推荐') + '</div>' +
         '</div>' +
         '<span class="mine-chev">' + icon('right') + '</span>' +
+      '</div>' +
+      '<div class="mine-sync-row">' +
+        '<span class="mine-sync-left">' + icon('heart') + '红心与网易云同步</span>' +
+        '<span class="mine-sync-state' + (loggedIn ? ' on' : '') + '">' + (loggedIn ? '✓ 已连接' : '未登录') + '</span>' +
       '</div>';
-    const quickItem = function (nav, ic, label, count) {
-      return '<button type="button" class="mine-quick-item" data-m-nav="' + nav + '">' +
-        '<span class="mine-quick-ic">' + icon(ic) + '</span>' +
-        '<span class="mine-quick-label">' + esc(label) + '</span>' +
-        (count != null ? '<span class="mine-quick-count">' + esc(count) + '</span>' : '') +
+    const stat = function (nav, label, count) {
+      return '<button type="button" class="mine-stat" data-m-nav="' + nav + '">' +
+        '<strong>' + esc(count) + '</strong><em>' + esc(label) + '</em>' +
       '</button>';
     };
-    const quick =
-      '<div class="mine-card mine-quick">' +
-        quickItem('liked', 'heart', '我喜欢', likedLen) +
-        quickItem('recent', 'clock', '最近播放', recentLen) +
-        quickItem('local', 'folder', '本地下载', localLen) +
-        quickItem('sources', 'plug', '音源', null) +
-        quickItem('settings', 'gear', '设置', null) +
+    const stats =
+      '<div class="mine-stats">' +
+        stat('liked', '我喜欢的', likedLen) +
+        stat('recent', '最近播放', recentLen) +
+        stat('local', '本地下载', localLen) +
       '</div>';
     const plRows = pls.map(function (pl) {
       const first = pl.tracks && pl.tracks[0];
@@ -456,6 +515,13 @@
         '<span class="mine-chev">' + icon('right') + '</span>' +
       '</div>';
     }).join('');
+    const emptyCard =
+      '<div class="mine-empty-card">' +
+        '<span class="mine-empty-ic">' + icon('playlist') + '</span>' +
+        '<strong>还没有歌单</strong>' +
+        '<p>把喜欢的歌收进一张歌单，随时都能听</p>' +
+        '<button type="button" class="mine-empty-btn" data-m-new="1">' + icon('plus') + '创建歌单</button>' +
+      '</div>';
     const sec =
       '<div class="mine-sec-head">' +
         '<div class="mine-sec-title">创建的歌单<em>' + pls.length + '</em></div>' +
@@ -464,10 +530,23 @@
           '<button type="button" class="mine-mini-btn primary" data-m-new="1">' + icon('plus') + '新建</button>' +
         '</div>' +
       '</div>' +
-      '<div class="mine-playlists">' + (plRows || '<div class="mine-empty">' + icon('playlist') + '<span>还没有歌单，点击「新建」创建一个吧</span></div>') + '</div>';
+      '<div class="mine-playlists">' + (plRows || emptyCard) + '</div>';
+    const setRow = function (nav, ic, title, desc) {
+      return '<button type="button" class="mine-set-row" data-m-nav="' + nav + '">' +
+        '<span class="mine-set-ic">' + icon(ic) + '</span>' +
+        '<span class="mine-set-text"><strong>' + esc(title) + '</strong><em>' + esc(desc) + '</em></span>' +
+        '<span class="mine-chev">' + icon('right') + '</span>' +
+      '</button>';
+    };
+    const settings =
+      '<div class="mine-sec-head mine-set-head"><div class="mine-sec-title">设置</div></div>' +
+      '<div class="mine-set-card">' +
+        setRow('sources', 'plug', '自定义音源', '管理搜索平台与音源脚本') +
+        setRow('settings', 'gear', '设置', '播放、下载、缓存与账号') +
+      '</div>';
     const info = (E.app && E.app.info) || {};
     const foot = '<div class="mine-foot">Music' + (info.version ? ' v' + esc(info.version) : '') + '</div>';
-    return head + quick + sec + foot;
+    return topBar + head + stats + sec + settings + foot;
   }
 
   function onMineLogin() {
@@ -550,6 +629,39 @@
     bindMineEvents();
     observeView();
     observeCtx();
+    if (!ui.mobileClicksBound) {
+      ui.mobileClicksBound = true;
+      document.addEventListener('click', function (e) {
+        const t = e.target;
+        if (!t || !t.closest) return;
+        const root = document.documentElement;
+        const scrollTop = function () {
+          const v = q('#view');
+          if (v) { try { v.scrollTo({ top: 0, behavior: 'auto' }); } catch (err) { v.scrollTop = 0; } }
+        };
+        if (t.closest('[data-m-reco-open]') || t.closest('[data-action="go-reco"]')) {
+          if (curRoute() === 'discover') {
+            root.classList.add('m-reco-open');
+            setTimeout(scrollTop, 40);
+          }
+          return;
+        }
+        if (t.closest('[data-m-reco-close]')) {
+          root.classList.remove('m-reco-open');
+          scrollTop();
+          return;
+        }
+        if (t.closest('[data-m-avatar]')) {
+          if (E.app && E.app.navigate) E.app.navigate({ name: 'mine' });
+          return;
+        }
+        if (t.closest('.m-search-cancel')) {
+          const inp = q('#search-input');
+          if (inp) { inp.value = ''; try { inp.blur(); } catch (err) { /* ignore */ } }
+          if (E.app && E.app.navigate) E.app.navigate({ name: 'discover' });
+        }
+      }, true);
+    }
     syncChrome();
     syncPlayerUI();
     ui.applyInsets();
