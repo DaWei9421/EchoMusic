@@ -18,6 +18,9 @@ const ICON = path.join(APP_DIR, 'assets', 'icon.ico');
 const DEMO_SCRIPT = path.join(APP_DIR, 'assets', 'sources', 'demo-source.js');
 const BUILTIN_DIR = path.join(APP_DIR, 'assets', 'sources');
 
+/* 默认禁用的内置音源：三音源融合内嵌的 HelloWorld 后端会返回 TTS 警告音频，不再参与解析 */
+const DISABLED_BUILTIN_SOURCE_IDS = new Set(['sanyuan_v999']);
+
 /* 内置音源清单：随应用打包，自动登记并默认启用；每个脚本在独立 vm 上下文中运行，互不冲突。
  * 数组顺序即默认回退顺序：前一个源解析失败时，会立刻尝试后一个源。 */
 const BUILTIN_SOURCE_DEFS = [
@@ -78,7 +81,8 @@ function normalizeAssetUrl(u) {
 /* ------------------------------ sources ------------------------------ */
 function builtinRecord(def) {
   return Object.assign({
-    description: '', version: '', author: '', homepage: '', origin: 'builtin', enabled: true,
+    description: '', version: '', author: '', homepage: '', origin: 'builtin',
+    enabled: !DISABLED_BUILTIN_SOURCE_IDS.has(def.id),
     addedAt: Date.now(), platforms: {}, error: '',
   }, def);
 }
@@ -124,6 +128,7 @@ function getRecords() {
       existing.version = def.version;
       existing.author = def.author;
       existing.homepage = def.homepage;
+      if (DISABLED_BUILTIN_SOURCE_IDS.has(def.id)) existing.enabled = false;
     }
   }
   return store.data.sources;
