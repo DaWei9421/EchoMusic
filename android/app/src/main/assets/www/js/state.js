@@ -35,6 +35,7 @@
         closeToTray: true, minimizeToTray: false, mediaKeys: true,
         playbackRate: 1, lyricOffsetMs: 0, eqPreset: 'off', loudnessNormalize: true,
         lyricFontSize: 34, lyricFontWeight: 700, lyricAlign: 'auto',
+        coverTint: true, playerBg: 'flow',
         autoSwitchSource: true, updateCheckedAt: 0,
       },
       liked: [], recent: [], playlists: [], localFolders: [], localTracks: [], downloads: [],

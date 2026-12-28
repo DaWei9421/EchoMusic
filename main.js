@@ -729,7 +729,7 @@ function registerCoverProtocol() {
       if (fs.existsSync(dataFile)) {
         let mime = 'image/jpeg';
         try { mime = JSON.parse(fs.readFileSync(metaFile, 'utf8')).mime || mime; } catch (e) { /* ignore */ }
-        return new Response(fs.readFileSync(dataFile), { headers: { 'Content-Type': mime, 'Cache-Control': 'max-age=604800' } });
+        return new Response(fs.readFileSync(dataFile), { headers: { 'Content-Type': mime, 'Cache-Control': 'max-age=604800', 'Access-Control-Allow-Origin': '*' } });
       }
       let referer = '';
       try {
@@ -754,7 +754,7 @@ function registerCoverProtocol() {
           fs.writeFileSync(metaFile, JSON.stringify({ url: target, mime, at: Date.now() }));
         } catch (e) { /* 磁盘缓存失败不影响显示 */ }
       }
-      return new Response(buf, { headers: { 'Content-Type': mime, 'Cache-Control': 'max-age=604800' } });
+      return new Response(buf, { headers: { 'Content-Type': mime, 'Cache-Control': 'max-age=604800', 'Access-Control-Allow-Origin': '*' } });
     } catch (e) {
       try { return Response.redirect(target, 302); } catch (e2) { return new Response('', { status: 502 }); }
     }

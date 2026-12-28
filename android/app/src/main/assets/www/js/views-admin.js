@@ -547,6 +547,10 @@
     const alignOpts = [['auto', '自动（默认）'], ['left', '左对齐'], ['center', '居中'], ['right', '右对齐']].map(a =>
       '<option value="' + a[0] + '"' + (a[0] === lyricAlign ? ' selected' : '') + '>' + a[1] + '</option>'
     ).join('');
+    const playerBg = ['flow', 'blur', 'solid'].includes(s.playerBg) ? s.playerBg : 'flow';
+    const bgOpts = [['flow', '流光背景（封面色 + 光斑）'], ['blur', '模糊封面'], ['solid', '纯色渐变']].map(a =>
+      '<option value="' + a[0] + '"' + (a[0] === playerBg ? ' selected' : '') + '>' + a[1] + '</option>'
+    ).join('');
     const dlDir = V.downloadDir();
     const isDefaultDir = !s.downloadDir;
 
@@ -572,6 +576,10 @@
               '</div></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">主题色</div><div class="set-row-desc">按钮、进度条、高亮等强调色会随之变化，当前：' + esc(accent) + '</div></div>' +
               '<div class="set-row-ctrl"><div class="accent-swatches">' + accentHtml + '</div></div></div>' +
+            '<div class="set-row"><div class="set-row-info"><div class="set-row-label">封面取色</div><div class="set-row-desc">从当前歌曲封面提取主色，驱动歌词播放页背景、进度条与播放按钮；取色失败时回退主题色</div></div>' +
+              '<div class="set-row-ctrl"><label class="switch"><input type="checkbox" id="set-cover-tint"' + (s.coverTint !== false ? ' checked' : '') + '><span class="switch-ui"></span></label></div></div>' +
+            '<div class="set-row"><div class="set-row-info"><div class="set-row-label">播放页背景</div><div class="set-row-desc">沉浸歌词页的背景呈现方式：流光光斑、模糊封面或纯色渐变</div></div>' +
+              '<div class="set-row-ctrl"><select class="select" id="set-player-bg">' + bgOpts + '</select></div></div>' +
           '</div></div>' +
 
           '<div class="set-group"><div class="set-group-title">' + icon('music') + '播放</div><div class="set-card">' +
@@ -944,6 +952,7 @@
           desktopLyric: false, volume: 0.8, muted: false, mode: 'loop', searchPlatform: 'wy',
           closeToTray: true, minimizeToTray: false, mediaKeys: true, playbackRate: 1, lyricOffsetMs: 0, eqPreset: 'off',
           loudnessNormalize: true, lyricFontSize: 34, lyricFontWeight: 700, lyricAlign: 'auto',
+          coverTint: true, playerBg: 'flow',
         });
         St.applyTheme();
         St.save();
@@ -974,6 +983,14 @@
         S.settings.loudnessNormalize = t.checked; St.save();
         if (P.setLoudnessNormalize) P.setLoudnessNormalize(t.checked);
         U.toast(t.checked ? '已开启响度归一化（无增益数据时保持原样）' : '已关闭响度归一化', 'info', 1800);
+      } else if (t.matches('#set-cover-tint')) {
+        S.settings.coverTint = t.checked; St.save();
+        if (E.cirrus && E.cirrus.refresh) E.cirrus.refresh();
+        U.toast(t.checked ? '已开启封面取色' : '已关闭封面取色，回退主题色', 'info', 1600);
+      } else if (t.matches('#set-player-bg')) {
+        S.settings.playerBg = ['flow', 'blur', 'solid'].includes(t.value) ? t.value : 'flow'; St.save();
+        if (E.cirrus && E.cirrus.refresh) E.cirrus.refresh();
+        U.toast('播放页背景已切换', 'success', 1400);
       } else if (t.matches('#set-lyric-weight')) {
         S.settings.lyricFontWeight = Math.max(100, Math.min(900, Number(t.value) || 700)); St.save();
         if (E.app && E.app.applyLyricStyle) E.app.applyLyricStyle();

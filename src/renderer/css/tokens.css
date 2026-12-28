@@ -1,0 +1,178 @@
+/* ============================================================
+   Design tokens · Cirrus-inspired tonal system for EchoMusic
+   语义角色 / 字阶 / 形状 / 动效 / 状态层。桌面端专用。
+   ============================================================ */
+html:not(.mobile){
+  /* ---------- radius ---------- */
+  --r-xs:6px; --r-sm:10px; --r-md:14px; --r-lg:20px; --r-xl:26px; --r-full:999px;
+
+  /* ---------- motion ---------- */
+  --dur-fast:140ms; --dur:220ms; --dur-slow:320ms;
+  --ease-standard:cubic-bezier(.2,0,0,1);
+  --ease-emphasized:cubic-bezier(.2,0,0,1);
+  --ease-spring:linear(0,.28 10%,.68 26%,.96 44%,1.05 58%,1.02 76%,1);
+
+  /* ---------- state layers ---------- */
+  --state-hover:.08; --state-focus:.10; --state-press:.10; --state-drag:.16;
+  --state-disabled:.38;
+
+  /* ---------- typography ---------- */
+  --font-sans:"MiSans","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  --t-display:700 30px/40px var(--font-sans);
+  --t-headline:700 24px/32px var(--font-sans);
+  --t-title:700 18px/26px var(--font-sans);
+  --t-title-m:600 15px/22px var(--font-sans);
+  --t-body:400 13px/20px var(--font-sans);
+  --t-body-m:400 12.5px/18px var(--font-sans);
+  --t-label:600 12px/16px var(--font-sans);
+  --t-caption:500 11px/16px var(--font-sans);
+
+  /* ---------- elevation ---------- */
+  --e-1:0 1px 2px rgba(20,16,30,.06),0 2px 8px rgba(20,16,30,.05);
+  --e-2:0 4px 10px rgba(20,16,30,.06),0 10px 26px rgba(20,16,30,.08);
+  --e-3:0 12px 28px rgba(20,16,30,.12),0 24px 60px rgba(20,16,30,.10);
+
+  /* ---------- color roles · light ---------- */
+  --m-primary:var(--accent,#ec4141);
+  --m-on-primary:#fff;
+  --m-primary-container:color-mix(in srgb,var(--m-primary) 14%,#ffffff);
+  --m-on-primary-container:color-mix(in srgb,var(--m-primary) 46%,#201624);
+  --m-secondary-container:color-mix(in srgb,var(--m-primary) 9%,#ece7f1);
+  --m-on-secondary-container:color-mix(in srgb,var(--m-primary) 26%,#251e2c);
+  --m-tertiary:color-mix(in srgb,var(--m-primary) 48%,#2f7f8a);
+  --m-tertiary-container:color-mix(in srgb,var(--m-primary) 12%,#e3f3f4);
+  --m-surface:#f3f0f6;
+  --m-surface-dim:#e9e4ee;
+  --m-surface-panel:#fbfafe;
+  --m-surface-container-low:#f7f5fa;
+  --m-surface-container:#efebf4;
+  --m-surface-container-high:#e8e3ee;
+  --m-surface-container-highest:#e0dae8;
+  --m-on-surface:#1b1720;
+  --m-on-surface-variant:#5d5667;
+  --m-outline:#847c90;
+  --m-outline-variant:#d9d2e1;
+  --m-inverse-surface:#2c2734;
+  --m-inverse-on-surface:#f4f0f8;
+  --m-error:#ba1a1a;
+  --m-scrim:rgba(18,12,24,.42);
+
+  /* legacy aliases consumed by desktop.css / app.css */
+  --d-bg:var(--m-surface);
+  --d-ink:var(--m-on-surface);
+  --d-ink-2:var(--m-on-surface-variant);
+  --d-ink-3:color-mix(in srgb,var(--m-on-surface-variant) 62%,transparent);
+  --d-glass:var(--m-surface-container);
+  --d-card:var(--m-surface-container);
+  --d-card-2:var(--m-surface-container-low);
+  --d-border:var(--m-outline-variant);
+  --d-border-strong:color-mix(in srgb,var(--m-outline) 46%,transparent);
+  --d-hi:transparent;
+  --d-hover:color-mix(in srgb,var(--m-on-surface) 7%,transparent);
+  --d-shadow:var(--e-2);
+  --d-accent:var(--m-primary);
+  --d-accent2:color-mix(in srgb,var(--m-primary) 72%,#ffb37a);
+  --d-accent-soft:color-mix(in srgb,var(--m-primary) 13%,transparent);
+  --d-accent-line:color-mix(in srgb,var(--m-primary) 34%,transparent);
+  --d-glow:color-mix(in srgb,var(--m-primary) 9%,transparent);
+  --d-bg-color:var(--m-surface);
+  --d-title-bg:var(--m-surface);
+  --d-side-bg:var(--m-surface);
+  --d-dock:var(--m-surface-container-high);
+  --bg:var(--m-surface);--bg-2:transparent;--bg-3:var(--m-surface-container);
+  --bg-hover:var(--d-hover);--bg-active:var(--d-accent-soft);
+  --sidebar-bg:var(--m-surface);--panel:var(--m-surface-container);
+  --text:var(--m-on-surface);--text-2:var(--m-on-surface-variant);
+  --text-3:var(--d-ink-3);
+  --border:var(--m-outline-variant);--border-2:var(--m-outline-variant);
+  --titlebar-bg:var(--m-surface);--titlebar-fg:var(--m-on-surface);
+  --titlebar-fg-dim:var(--m-on-surface-variant);--titlebar-hover:var(--d-hover);
+  --titlebar-h:56px;--sidebar-w:232px;--player-h:72px;
+  color-scheme:light;
+}
+html[data-theme="dark"]:not(.mobile){
+  --m-primary:var(--accent,#ec4141);
+  --m-on-primary:#fff;
+  --m-primary-container:color-mix(in srgb,var(--m-primary) 30%,#1a1722);
+  --m-on-primary-container:color-mix(in srgb,var(--m-primary) 22%,#ffffff);
+  --m-secondary-container:color-mix(in srgb,var(--m-primary) 15%,#24212d);
+  --m-on-secondary-container:color-mix(in srgb,var(--m-primary) 16%,#f1ecf6);
+  --m-tertiary:#9adbe2;
+  --m-tertiary-container:color-mix(in srgb,var(--m-primary) 18%,#123035);
+  --m-surface:#0b0a10;
+  --m-surface-dim:#08070c;
+  --m-surface-panel:#121118;
+  --m-surface-container-low:#16141d;
+  --m-surface-container:#1a1822;
+  --m-surface-container-high:#211f2b;
+  --m-surface-container-highest:#2a2735;
+  --m-on-surface:#ebe6f1;
+  --m-on-surface-variant:#a8a1b7;
+  --m-outline:#7b7389;
+  --m-outline-variant:#322e3e;
+  --m-inverse-surface:#ebe6f1;
+  --m-inverse-on-surface:#1c1824;
+  --m-error:#ffb4ab;
+  --m-scrim:rgba(0,0,0,.58);
+
+  --d-ink-3:color-mix(in srgb,var(--m-on-surface-variant) 62%,transparent);
+  --d-border-strong:color-mix(in srgb,var(--m-outline) 46%,transparent);
+  --d-hover:color-mix(in srgb,var(--m-on-surface) 8%,transparent);
+  --d-accent-soft:color-mix(in srgb,var(--m-primary) 18%,transparent);
+  --d-accent-line:color-mix(in srgb,var(--m-primary) 40%,transparent);
+  --d-glow:color-mix(in srgb,var(--m-primary) 14%,transparent);
+  --e-1:0 1px 2px rgba(0,0,0,.35),0 2px 8px rgba(0,0,0,.25);
+  --e-2:0 4px 12px rgba(0,0,0,.35),0 12px 30px rgba(0,0,0,.32);
+  --e-3:0 14px 34px rgba(0,0,0,.46),0 28px 70px rgba(0,0,0,.40);
+  color-scheme:dark;
+}
+
+/* ---------- cover-driven palette (set by cirrus.js on the player surfaces) ---------- */
+html:not(.mobile){
+  --cv-primary:var(--m-primary);
+  --cv-on-primary:#fff;
+  --cv-container:var(--m-primary-container);
+  --cv-on-container:var(--m-on-primary-container);
+  --cv-secondary:color-mix(in srgb,var(--cv-primary) 52%,#8f6fd0);
+  --cv-tertiary:color-mix(in srgb,var(--cv-primary) 42%,#39a0a8);
+  --cv-surface:var(--m-surface-panel);
+  --cv-on-surface:var(--m-on-surface);
+}
+
+/* ---------- shared focus & motion primitives ---------- */
+html:not(.mobile) body{
+  font-family:var(--font-sans);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+html:not(.mobile) button,
+html:not(.mobile) [role="button"],
+html:not(.mobile) .side-item,
+html:not(.mobile) .side-pl,
+html:not(.mobile) .pl-card,
+html:not(.mobile) .disc-card,
+html:not(.mobile) .reco-tab,
+html:not(.mobile) .listen-card,
+html:not(.mobile) .queue-item{
+  transition:background var(--dur-fast) var(--ease-standard),color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),box-shadow var(--dur) var(--ease-standard),
+    transform var(--dur) var(--ease-spring);
+}
+html:not(.mobile) :is(button,[role="button"],a,.side-item,.side-pl,.pl-card,.disc-card,.reco-tab):focus-visible,
+html:not(.mobile) select:focus-visible,
+html:not(.mobile) input[type="checkbox"]:focus-visible + .switch-ui,
+html:not(.mobile) input[type="color"]:focus-visible{
+  outline:2px solid var(--m-primary) !important;
+  outline-offset:2px !important;
+}
+html:not(.mobile) ::selection{background:color-mix(in srgb,var(--m-primary) 30%,transparent);color:var(--m-on-surface)}
+html:not(.mobile) *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--m-outline) 42%,transparent) transparent}
+
+@media (prefers-reduced-motion: reduce){
+  html:not(.mobile) *,html:not(.mobile) *::before,html:not(.mobile) *::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+    scroll-behavior:auto !important;
+  }
+}

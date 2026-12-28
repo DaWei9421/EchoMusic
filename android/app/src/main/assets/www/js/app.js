@@ -746,6 +746,7 @@
     lyricOpen = true;
     lyricBrowsing = false; // 每次打开歌词页都从跟随播放开始
     document.documentElement.classList.add('m-player-open');
+    if (E.cirrus && E.cirrus.onPlayerOpen) E.cirrus.onPlayerOpen();
     page.classList.remove('lp-focus');
     page.classList.add('open');
     applyLyricStyle();
@@ -759,6 +760,7 @@
     const page = $('#lyric-page');
     lyricOpen = false;
     document.documentElement.classList.remove('m-player-open');
+    if (E.cirrus && E.cirrus.onPlayerClose) E.cirrus.onPlayerClose();
     const qd = $('#queue-drawer');
     if (qd) qd.classList.remove('above-lyric');
     if (page) { page.classList.remove('open'); page.classList.remove('lp-focus'); syncFocusUi(); }
@@ -1182,6 +1184,7 @@
     refreshPlayer();
     navigate({ name: 'discover' });
     refreshSidebar();
+    if (E.cirrus && E.cirrus.init) E.cirrus.init();
     window.echoAPI.invoke('win:isMaximized').then(applyWinState).catch(() => {});
     document.addEventListener('visibilitychange', () => scheduleTick());
     scheduleTick();

@@ -6,6 +6,9 @@
   <title>Music</title>
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/desktop.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cirrus.css">
+  <link rel="stylesheet" href="css/player-skin.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -73,6 +76,7 @@
       <span class="brand-name">Music</span>
       <span class="brand-tag">黑胶音乐</span>
     </div>
+    <button id="side-toggle" class="tb-btn" title="收起侧栏" aria-label="收起侧栏" aria-expanded="true"><svg class="icon"><use href="#i-list"/></svg></button>
     <div class="nav-history">
       <button id="nav-back" class="tb-btn" title="后退"><svg class="icon"><use href="#i-back"/></svg></button>
       <button id="nav-fwd" class="tb-btn" title="前进"><svg class="icon"><use href="#i-forward"/></svg></button>
@@ -169,6 +173,7 @@
       </button>
       <label class="lp-desk-toggle" title="在桌面显示悬浮歌词"><svg class="icon"><use href="#i-desktop"/></svg><span>桌面歌词</span><input type="checkbox" id="lp-desk"><i class="switch-ui"></i></label>
       <div class="lp-top-right">
+        <button id="lp-bg-cycle" class="lp-pill" title="切换播放页背景（流光 / 模糊封面 / 纯色）"><svg class="icon"><use href="#i-spark"/></svg><span id="lp-bg-mode-label">流光背景</span></button>
         <button id="lp-focus-back" class="lp-pill focus-only" title="返回唱片模式"><svg class="icon"><use href="#i-disc"/></svg><span>返回唱片</span></button>
         <button id="lp-search" class="lp-icon-btn" title="搜索并匹配歌词"><svg class="icon"><use href="#i-search"/></svg></button>
         <button id="lp-queue" class="lp-icon-btn" title="播放队列"><svg class="icon"><use href="#i-queue"/></svg></button>
@@ -261,6 +266,7 @@
 <script src="js/views.js"></script>
 <script src="js/views-pages.js"></script>
 <script src="js/views-admin.js"></script>
+<script src="js/cirrus.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

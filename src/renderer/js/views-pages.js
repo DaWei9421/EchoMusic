@@ -390,7 +390,7 @@
     const cards = [
       { pl: 'liked', name: '我喜欢的音乐', meta: likedRemoteActive() ? '网易云同步' : '我的收藏', count: likedList.length, cover: likedList[0] ? U.trackCover(likedList[0]) : '', icon: 'heart-fill', bg: 'linear-gradient(140deg,#ff8a9b,#e0356b)' },
       { pl: 'recent', name: '最近播放', meta: '播放记录', count: S.recent.length, cover: S.recent[0] ? U.trackCover(S.recent[0]) : '', icon: 'clock', bg: 'linear-gradient(140deg,#7aa2ff,#4a5cf0)' },
-      { pl: 'local', name: '本地音乐', meta: '我的本地曲库', count: S.localTracks.length + S.downloads.length, cover: '', icon: 'folder', bg: 'linear-gradient(140deg,#5fd39a,#1c8a5b)' },
+      { pl: 'local', name: '本地音乐', meta: '我的本地曲库', count: S.localTracks.length + S.downloads.length, cover: ((S.localTracks[0] || S.downloads[0]) ? U.trackCover(S.localTracks[0] || S.downloads[0]) : ''), icon: 'folder', bg: 'linear-gradient(140deg,#5fd39a,#1c8a5b)' },
     ];
     const cardHtml = cards.map(c =>
       '<div class="pl-card" data-pl="' + c.pl + '">' +
@@ -412,6 +412,10 @@
     ).join('');
 
     const heartLabel = heartOn ? '心动模式 · 已开启' : '开启心动模式';
+    const heroTrack = P.getCurrent() || likedList[0] || S.recent[0] || S.localTracks[0] || null;
+    const heroCover = heroTrack ? U.trackCover(heroTrack) : '';
+    const heroVinyl = '<div class="hero-vinyl' + (heroCover ? ' has-cover' : '') + '">' +
+      (heroCover ? '<img class="hero-cover" src="' + esc(heroCover) + '" alt="" draggable="false">' : '') + '</div>';
 
     el.innerHTML =
       '<div class="view-inner">' +
@@ -419,13 +423,16 @@
           '<div class="hero-text">' +
             '<div class="hero-kicker">Music · 为你营造</div>' +
             '<h1 class="hero-title">懂你的听歌口味<span class="d-only">，也带你发现新声音</span><span class="m-only"><br>也带你发现新声音</span></h1>' +
-            '<p class="hero-sub">基于 ' + likedList.length + ' 首红心歌曲，持续更新的专属推荐</p>' +
+            '<p class="hero-sub">基于 ' + likedList.length + ' 首红心歌曲' +
+              (S.recent.length ? ' · 最近播放 ' + S.recent.length + ' 首' : '') +
+              ((S.localTracks.length + S.downloads.length) ? ' · 本地曲库 ' + (S.localTracks.length + S.downloads.length) + ' 首' : '') +
+              '，持续更新的专属推荐</p>' +
             '<div class="hero-actions">' +
               '<button class="btn lg white" data-action="go-reco">' + icon('play') + '开始随心喜欢' + icon('right', 'm-hero-arrow') + '</button>' +
               '<button class="btn lg glass' + (heartOn ? ' on' : '') + '" data-action="toggle-heart" data-heart-toggle>' + icon('heart-pulse') + '<span data-heart-label>' + heartLabel + '</span></button>' +
             '</div>' +
           '</div>' +
-          '<div class="hero-art' + (playing ? ' playing' : '') + '"><div class="hero-vinyl"></div><div class="hero-note">' + icon('music') + '</div></div>' +
+          '<div class="hero-art' + (playing ? ' playing' : '') + '">' + heroVinyl + '<div class="hero-note">' + icon('music') + '</div></div>' +
         '</section>' +
         '<section class="section" id="pl-section">' +
           '<div class="section-head"><h2 class="section-title">' + icon('playlist') + '<span class="d-only">推荐歌单</span><span class="m-only">我的音乐</span></h2>' +

@@ -528,6 +528,11 @@ html:not(.mobile) #lyric-page{
   transition:opacity .3s ease,transform .36s cubic-bezier(.32,.72,.2,1),visibility .3s;
 }
 html:not(.mobile) #lyric-page.open{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+/* 歌词页打开时禁用底层标题栏的窗口拖拽区：Electron 按元素矩形收集拖拽区、不区分层级，
+   保留会吞掉覆盖在其上的歌词页顶栏点击（收起播放页按钮等）；歌词页顶栏空白处仍可拖动窗口 */
+html.m-player-open #titlebar{-webkit-app-region:no-drag}
+html:not(.mobile) #lyric-page .lp-top{-webkit-app-region:drag}
+html:not(.mobile) #lyric-page .lp-top > *{-webkit-app-region:no-drag}
 html:not(.mobile) #lyric-page .lp-bg{
   position:absolute;inset:-12%;z-index:0;background:#2a1530 center/cover no-repeat;
   filter:blur(86px) saturate(140%) brightness(.74);opacity:.82;transform:scale(1.08);
