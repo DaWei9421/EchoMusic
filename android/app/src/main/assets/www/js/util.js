@@ -146,7 +146,8 @@
       if (!a) return;
       b.disabled = true;
       try {
-        const r = await a.onClick(close, mask, b);
+        // 未提供 onClick 的按钮（如「取消」「关闭」）只负责关闭弹窗
+        const r = typeof a.onClick === 'function' ? await a.onClick(close, mask, b) : undefined;
         if (r !== false && a.closeAfter !== false) close();
       } catch (e) {
         toast((e && e.message) || String(e), 'error');

@@ -163,7 +163,7 @@
     pickAudioElement(url);
     audio.src = url;
     try { audio.load(); } catch (e) { /* ignore */ }
-    if (autoplay !== false) resume();
+    if (autoplay !== false && wantsPlay()) resume();
     else { dispatchPlayback('PAUSE'); emit('state'); }
     prefetchUpcoming();
   }
@@ -302,7 +302,15 @@
       else U.toast('播放队列为空，先去发现页挑一首歌吧', 'info');
       return;
     }
-    if (!loadedNow()) { load(current, true); return; }
+    if (!loadedNow()) {
+      if (loadingNow()) {
+        // 正在解析音源：切换播放意图，加载完成后按最新意图决定是否起播
+        if (wantsPlay()) dispatchPlayback('PAUSE'); else dispatchPlayback('PLAY_INTENT');
+        emit('state');
+        return;
+      }
+      load(current, true); return;
+    }
     if (audio.paused) resume(); else { dispatchPlayback('PAUSE'); audio.pause(); }
   }
 

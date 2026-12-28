@@ -539,13 +539,12 @@
     const lyricOffset = Math.round(Number(s.lyricOffsetMs) || 0);
     const lyricSize = Math.max(16, Math.min(96, Math.round(Number(s.lyricFontSize) || 34)));
     const lyricWeight = Math.max(100, Math.min(900, Math.round((Number(s.lyricFontWeight) || 700) / 100) * 100));
-    const isMob = document.documentElement.classList.contains('mobile');
     const lyricAlign = (s.lyricAlign === 'left' || s.lyricAlign === 'center' || s.lyricAlign === 'right')
-      ? s.lyricAlign : (isMob ? 'center' : 'left');
+      ? s.lyricAlign : 'auto';
     const weightOpts = [100, 200, 300, 400, 500, 600, 700, 800, 900].map(w =>
       '<option value="' + w + '"' + (w === lyricWeight ? ' selected' : '') + '>' + w + (w === 400 ? ' 常规' : (w === 700 ? ' 加粗' : '')) + '</option>'
     ).join('');
-    const alignOpts = [['left', '左对齐'], ['center', '居中'], ['right', '右对齐']].map(a =>
+    const alignOpts = [['auto', '自动（默认）'], ['left', '左对齐'], ['center', '居中'], ['right', '右对齐']].map(a =>
       '<option value="' + a[0] + '"' + (a[0] === lyricAlign ? ' selected' : '') + '>' + a[1] + '</option>'
     ).join('');
     const dlDir = V.downloadDir();
@@ -979,7 +978,7 @@
         S.settings.lyricFontWeight = Math.max(100, Math.min(900, Number(t.value) || 700)); St.save();
         if (E.app && E.app.applyLyricStyle) E.app.applyLyricStyle();
       } else if (t.matches('#set-lyric-align')) {
-        S.settings.lyricAlign = (t.value === 'center' || t.value === 'right') ? t.value : 'left'; St.save();
+        S.settings.lyricAlign = (t.value === 'center' || t.value === 'right' || t.value === 'left') ? t.value : 'auto'; St.save();
         if (E.app && E.app.applyLyricStyle) E.app.applyLyricStyle();
         U.toast('歌词对齐已更新', 'success', 1400);
       } else if (t.matches('#set-lyric-offset')) {

@@ -1181,7 +1181,7 @@
       if (!tab) return;
       const np = tab.dataset.platform;
       if (np === platform) return;
-      E.app.navigate({ name: 'artist', params: { name: name, platform: np } });
+      E.app.navigate({ name: 'artist', params: { name: name, platform: np } }, { replace: true });
     });
     const backBtn = el.querySelector('[data-artist-back]');
     if (backBtn) backBtn.addEventListener('click', () => E.app.back());
@@ -1203,7 +1203,7 @@
       const b1 = bodyEl.querySelector('#artist-go-sources');
       if (b1) b1.addEventListener('click', () => E.app.navigate({ name: 'sources' }));
       const b2 = bodyEl.querySelector('#artist-switch-demo');
-      if (b2) b2.addEventListener('click', () => E.app.navigate({ name: 'artist', params: { name: name, platform: 'demo' } }));
+      if (b2) b2.addEventListener('click', () => E.app.navigate({ name: 'artist', params: { name: name, platform: 'demo' } }, { replace: true }));
     }
 
     function bindMore() {

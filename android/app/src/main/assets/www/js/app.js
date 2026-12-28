@@ -18,7 +18,6 @@
   let lyricState = 'none';
   let lyricBrowsing = false;     // 歌词双态：false=跟随播放，true=用户浏览（暂停自动滚动）
   let lyricPlain = false;        // 纯文本歌词：全部点亮、不可跳转
-  let lyricAutoScrollAt = 0;     // 程序化滚动保护窗口，避免被误判为用户浏览
   let searchInput = null;
   let booted = false;
   let lastRouteName = '';
@@ -123,6 +122,10 @@
       const key = routeKey(route);
       if (histIdx >= 0 && routeKey(hist[histIdx]) === key) {
         hist[histIdx] = route;
+      } else if (opts.replace && histIdx >= 0) {
+        // 同页内切换（如歌手页切换平台）替换当前历史项，避免「返回」退回上一个平台
+        hist[histIdx] = route;
+        hist.splice(histIdx + 1);
       } else {
         hist.splice(histIdx + 1);
         hist.push(route);
@@ -421,6 +424,8 @@
     if (dockLike) {
       dockLike.innerHTML = icon(liked ? 'heart-fill' : 'heart');
       dockLike.classList.toggle('liked', liked);
+      dockLike.title = liked ? '取消喜欢' : '喜欢';
+      dockLike.setAttribute('aria-label', liked ? '取消喜欢' : '喜欢');
       dockLike.style.visibility = cur ? '' : 'hidden';
     }
     const volBtn = $('#lp-volume');
@@ -638,7 +643,6 @@
     });
     syncLyricWordProgress();
     if (lyricBrowsing) return; // 用户浏览中：暂停自动滚动，不强制回弹
-    lyricAutoScrollAt = Date.now() + (smooth ? 650 : 90);
     if (idx < 0) {
       box.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
       return;
@@ -740,6 +744,7 @@
     if (!page) return;
     if (queueOpen) toggleQueue(false);
     lyricOpen = true;
+    lyricBrowsing = false; // 每次打开歌词页都从跟随播放开始
     document.documentElement.classList.add('m-player-open');
     page.classList.remove('lp-focus');
     page.classList.add('open');
@@ -941,7 +946,8 @@
       }
     });
 
-    // 双态歌词：滚轮 / 触摸拖动 / 滚动条滚动进入“用户浏览”，暂停自动滚动；点击“回到当前”或当前行恢复跟随
+    // 双态歌词：滚轮 / 触摸拖动 / 拖动滚动条（明确用户操作）进入“用户浏览”，暂停自动滚动；
+    // 不监听 scroll，避免程序化平滑滚动或布局变化触发的滚动事件误判为浏览。
     const box = $('#lp-lyrics');
     if (box) {
       const enterBrowseFromUser = () => {
@@ -951,11 +957,7 @@
       };
       box.addEventListener('wheel', () => { if (lyricOpen && !lyricPlain) enterBrowseFromUser(); }, { passive: true });
       box.addEventListener('touchmove', () => { if (lyricOpen && !lyricPlain) enterBrowseFromUser(); }, { passive: true });
-      box.addEventListener('scroll', () => {
-        if (!lyricOpen || lyricPlain || lyricBrowsing) return;
-        if (Date.now() < lyricAutoScrollAt) return; // 程序化自动滚动
-        enterBrowseFromUser();
-      }, { passive: true });
+      box.addEventListener('pointerdown', e => { if (e.target === box) enterBrowseFromUser(); }, { passive: true });
     }
 
     const desk = $('#lp-desk');
@@ -1091,7 +1093,16 @@
     api.on('download:progress', p => V.onDownloadProgress(p));
     api.on('source:event', ev => {
       if (!ev) return;
-      if (ev.type === 'alert') U.toast(String(ev.data == null ? '' : ev.data), 'info', 3200);
+      if (ev.type === 'alert') {
+        // sourceRuntime 上报的 alert 结构为 { id, data }，data 可能是字符串或 { log, updateUrl } 对象
+        let raw = ev.data;
+        if (raw && typeof raw === 'object' && 'data' in raw) raw = raw.data;
+        let text = '';
+        if (typeof raw === 'string') text = raw;
+        else if (raw && typeof raw === 'object') text = String(raw.log || raw.message || raw.msg || raw.text || '');
+        else if (raw != null) text = String(raw);
+        if (text.trim()) U.toast(text.trim(), 'info', 3200);
+      }
     });
     api.on('lyric:closed', () => {
       if (S.settings.desktopLyric) { S.settings.desktopLyric = false; St.save(); }
