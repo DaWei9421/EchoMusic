@@ -86,15 +86,19 @@ async function neteaseSearch(keyword, limit = 30, offset = 0) {
 }
 
 async function neteaseLyric(id) {
-  if (!id) return { lyric: '', tlyric: '' };
+  if (!id) return { lyric: '', tlyric: '', romalrc: '', yrc: '', ytlrc: '', yrlrc: '' };
   try {
-    const data = await fetchJSON(`https://music.163.com/api/song/lyric?id=${encodeURIComponent(id)}&lv=1&kv=1&tv=-1`);
+    const data = await fetchJSON(`https://music.163.com/api/song/lyric?id=${encodeURIComponent(id)}&lv=1&kv=1&tv=-1&yv=1&rv=1`);
     return {
       lyric: (data && data.lrc && data.lrc.lyric) || '',
       tlyric: (data && data.tlyric && data.tlyric.lyric) || '',
+      romalrc: (data && data.romalrc && data.romalrc.lyric) || '',
+      yrc: (data && data.yrc && data.yrc.yrc) || '',
+      ytlrc: (data && data.ytlrc && data.ytlrc.lyric) || '',
+      yrlrc: (data && data.yrlrc && data.yrlrc.lyric) || '',
     };
   } catch (e) {
-    return { lyric: '', tlyric: '' };
+    return { lyric: '', tlyric: '', romalrc: '', yrc: '', ytlrc: '', yrlrc: '' };
   }
 }
 

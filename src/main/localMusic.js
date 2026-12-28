@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const mm = require('music-metadata');
+const loudness = require('../renderer/js/loudness.js');
 
 const AUDIO_EXT = new Set(['.mp3', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wav', '.wma', '.ape', '.aiff', '.aif']);
 const SKIP_DIRS = new Set(['node_modules', '$recycle.bin', 'system volume information', 'windows', 'program files', 'program files (x86)', 'programdata', 'appdata']);
@@ -51,18 +52,21 @@ function saveCover(mm, coversDir, id) {
 async function parseTrack(file, coversDir) {
   const stat = fs.statSync(file);
   const id = hashId(file) + '_' + stat.size.toString(36);
-  let common = {}, format = {};
+  let common = {}, format = {}, native = null;
   try {
     const res = await mm.parseFile(file, { duration: true, skipCovers: false });
     common = res.common || {};
     format = res.format || {};
+    native = res.native || null;
   } catch (e) {
     try {
       const res = await mm.parseFile(file, { duration: true });
       common = res.common || {};
       format = res.format || {};
+      native = res.native || null;
     } catch (e2) { /* fall back to filename */ }
   }
+  const gain = loudness.parseGainMetadata(common, native) || undefined;
   const duration = Math.round(format.duration ? format.duration * 1000 : (common.duration || 0));
   let lyric = '';
   const ul = common.lyrics || common.unsynchronisedLyrics || common.unsyncLyrics;
@@ -86,6 +90,7 @@ async function parseTrack(file, coversDir) {
     size: stat.size,
     mtime: stat.mtimeMs,
     lyric: lyric || undefined,
+    gain,
     addedAt: Date.now(),
   };
 }

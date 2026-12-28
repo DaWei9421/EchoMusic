@@ -8,6 +8,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "test": "node --test test/lyric-engine.test.js test/failure-policy.test.js test/session-codec.test.js test/playback-machine.test.js test/audio-cache.test.js test/loudness.test.js test/logger.test.js",
     "pack": "node scripts/release.mjs pack",
     "version:check": "node scripts/release.mjs check",
     "sync:android": "node scripts/release.mjs sync",

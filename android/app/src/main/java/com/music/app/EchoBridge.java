@@ -3,7 +3,11 @@ package com.music.app;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Insets;
@@ -39,11 +43,16 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.KeyFactory;
+import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -84,6 +93,7 @@ public class EchoBridge {
     private final File storeFile;
     private final File coversDir;
     private final File musicDir;
+    private final File audioCacheDir;
     private final Object storeLock = new Object();
     private final ExecutorService pool = Executors.newFixedThreadPool(6);
     private static final int CACHE_LIMIT_DEFAULT_MB = 300;
@@ -104,6 +114,9 @@ public class EchoBridge {
         if (!this.musicDir.exists()) this.musicDir.mkdirs();
         this.coversDir = new File(act.getFilesDir(), "covers");
         if (!this.coversDir.exists()) this.coversDir.mkdirs();
+        this.audioCacheDir = new File(act.getCacheDir(), "audio");
+        if (!this.audioCacheDir.exists()) this.audioCacheDir.mkdirs();
+        cleanupAudioParts(); // 启动即恢复清理上次异常退出遗留的 .part 临时文件
         PlaybackService.setBridge(this);
         // 启动时清掉上次更新留下的旧 APK（新版本已生效，旧安装包不再需要）
         cleanUpdatesDir(null);
@@ -374,6 +387,9 @@ public class EchoBridge {
         switch (channel) {
             case "store:load": return loadStore();
             case "store:save": return saveStore(data);
+            case "secret:get": return secretGet(data.optString("key", ""));
+            case "secret:set": return secretSet(data.optString("key", ""), data.optString("value", ""));
+            case "secret:delete": return secretDelete(data.optString("key", ""));
             case "app:info": return appInfo();
             case "win:control":
                 try { act.moveTaskToBack(true); } catch (Exception e) { /* ignore */ }
@@ -415,6 +431,9 @@ public class EchoBridge {
             case "app:clearCache": return appClearCache();
             case "app:setCacheLimit": return appSetCacheLimit(data);
             case "sources:resolveUrl": return sourcesResolve(data);
+            case "audio:prefetch": return audioPrefetch(data);
+            case "audio:cacheLookup": return audioCacheLookup(data);
+            case "audio:cacheWarm": return audioCacheWarm(data);
             case "sources:lyric": return sourcesLyric(data);
             case "sources:importFile":
             case "sources:importUrl":
@@ -488,6 +507,86 @@ public class EchoBridge {
             } catch (Exception e) {
                 return fail("保存数据失败：" + friendlyError(e));
             }
+        }
+    }
+
+    /* ------------------------------ 系统密钥安全存储（Android Keystore AES-GCM） ------------------------------ */
+
+    private static final String SECURE_PREFS = "echo_secure";
+    private static final String SECURE_ALIAS = "echo_secret_store_v1";
+
+    private SecretKey secureKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(SECURE_ALIAS)) {
+            java.security.Key k = ks.getKey(SECURE_ALIAS, null);
+            if (k instanceof SecretKey) return (SecretKey) k;
+        }
+        KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(SECURE_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build();
+        kg.init(spec);
+        return kg.generateKey();
+    }
+
+    private Object secretSet(String key, String value) {
+        if (key == null || key.isEmpty()) return fail("缺少密钥名称");
+        try {
+            SecretKey sk = secureKey();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, sk);
+            byte[] iv = cipher.getIV();
+            byte[] ct = cipher.doFinal((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+            byte[] out = new byte[iv.length + ct.length];
+            System.arraycopy(iv, 0, out, 0, iv.length);
+            System.arraycopy(ct, 0, out, iv.length, ct.length);
+            SharedPreferences sp = act.getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE);
+            boolean committed = sp.edit().putString(key, Base64.encodeToString(out, Base64.NO_WRAP)).commit();
+            if (!committed) return fail("写入安全存储失败");
+            return ok();
+        } catch (Exception e) {
+            return fail("加密保存失败：" + friendlyError(e));
+        }
+    }
+
+    private Object secretGet(String key) {
+        if (key == null || key.isEmpty()) return fail("缺少密钥名称");
+        try {
+            SharedPreferences sp = act.getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE);
+            String blob = sp.getString(key, null);
+            if (blob == null) {
+                JSONObject o = ok();
+                o.put("value", JSONObject.NULL);
+                return o;
+            }
+            byte[] all = Base64.decode(blob, Base64.NO_WRAP);
+            if (all.length < 13) return fail("安全存储数据已损坏");
+            SecretKey sk = secureKey();
+            byte[] iv = new byte[12];
+            System.arraycopy(all, 0, iv, 0, 12);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, sk, new GCMParameterSpec(128, iv));
+            byte[] pt = cipher.doFinal(all, 12, all.length - 12);
+            JSONObject o = ok();
+            o.put("value", new String(pt, StandardCharsets.UTF_8));
+            return o;
+        } catch (Exception e) {
+            return fail("读取安全存储失败：" + friendlyError(e));
+        }
+    }
+
+    private Object secretDelete(String key) {
+        if (key == null || key.isEmpty()) return fail("缺少密钥名称");
+        try {
+            SharedPreferences sp = act.getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE);
+            sp.edit().remove(key).commit();
+            return ok();
+        } catch (Exception e) {
+            return fail("删除安全存储失败：" + friendlyError(e));
         }
     }
 
@@ -779,7 +878,7 @@ public class EchoBridge {
     private File updateCacheDir() { return new File(act.getCacheDir(), "updates"); }
 
     private long cacheUsageBytes() {
-        return dirSizeBytes(webViewCacheDir()) + dirSizeBytes(updateCacheDir());
+        return dirSizeBytes(webViewCacheDir()) + dirSizeBytes(updateCacheDir()) + dirSizeBytes(audioCacheDir);
     }
 
     private int readCacheLimitMB() {
@@ -864,6 +963,7 @@ public class EchoBridge {
         long before = cacheUsageBytes();
         clearWebViewHttpCache();
         cleanUpdatesDir(pendingInstaller());
+        audioCacheClear();
         return Math.max(0, before - cacheUsageBytes());
     }
 
@@ -1516,6 +1616,422 @@ public class EchoBridge {
         return o;
     }
 
+    /* ------------------------------ 音频磁盘缓存 ------------------------------ */
+
+    private static final long AUDIO_MAX_BYTES = 100L * 1024 * 1024;
+    private static final int AUDIO_MAX_REDIRECTS = 5;
+    private static final long AUDIO_MIN_BYTES = 4096;      // 过小文件（错误页 / 提示音）不落盘
+    private static final int AUDIO_PREFIX_BYTES = 512;     // 用于嗅探 HTML/JSON 的前缀长度
+    private final Map<String, Integer> audioLeases = new HashMap<>(); // 正在播放的缓存租约
+    private String activeAudioLease = "";
+
+    private void cleanupAudioParts() {
+        try {
+            File[] list = audioCacheDir.listFiles();
+            if (list == null) return;
+            for (File f : list) {
+                if (f != null && f.isFile() && f.getName().endsWith(".part")) {
+                    try { f.delete(); } catch (Throwable t) { /* ignore */ }
+                }
+            }
+        } catch (Throwable t) { /* ignore */ }
+    }
+
+    private boolean isRejectedAudioContentType(String ct) {
+        if (ct == null) return false;
+        String s = ct.trim().toLowerCase(Locale.US);
+        if (s.isEmpty()) return false;
+        return s.startsWith("text/html") || s.startsWith("application/xhtml") || s.startsWith("application/json")
+            || s.startsWith("text/plain") || s.startsWith("text/xml") || s.startsWith("application/xml")
+            || s.startsWith("image/") || s.startsWith("font/");
+    }
+
+    private boolean looksLikeNonAudio(byte[] prefix) {
+        if (prefix == null || prefix.length == 0) return true;
+        int i = 0;
+        if (prefix.length >= 3 && (prefix[0] & 0xFF) == 0xEF && (prefix[1] & 0xFF) == 0xBB && (prefix[2] & 0xFF) == 0xBF) i = 3;
+        while (i < prefix.length && (prefix[i] == 0x20 || prefix[i] == 0x09 || prefix[i] == 0x0A || prefix[i] == 0x0D)) i++;
+        if (i >= prefix.length) return true;
+        int end = Math.min(prefix.length, i + 64);
+        String head = new String(prefix, i, end - i, StandardCharsets.UTF_8).toLowerCase(Locale.US);
+        if (head.startsWith("<!doctype") || head.startsWith("<html") || head.startsWith("<?xml")) return true;
+        if (head.startsWith("<")) return true;
+        if (head.charAt(0) == '{') {
+            int j = 1;
+            while (j < head.length() && Character.isWhitespace(head.charAt(j))) j++;
+            if (j < head.length() && (head.charAt(j) == '"' || head.charAt(j) == '}')) return true;
+        }
+        return false;
+    }
+
+    private void noteAudioLease(String key) {
+        if (key == null || key.isEmpty()) return;
+        synchronized (audioLeases) {
+            if (key.equals(activeAudioLease)) return;
+            if (activeAudioLease != null && !activeAudioLease.isEmpty()) {
+                Integer n = audioLeases.get(activeAudioLease);
+                if (n != null) {
+                    if (n <= 1) audioLeases.remove(activeAudioLease);
+                    else audioLeases.put(activeAudioLease, n - 1);
+                }
+            }
+            Integer cur = audioLeases.get(key);
+            audioLeases.put(key, cur == null ? 1 : cur + 1);
+            activeAudioLease = key;
+        }
+    }
+
+    private void dropAudioLease(String key) {
+        if (key == null || key.isEmpty()) return;
+        synchronized (audioLeases) {
+            Integer n = audioLeases.get(key);
+            if (n != null) {
+                if (n <= 1) audioLeases.remove(key);
+                else audioLeases.put(key, n - 1);
+            }
+            if (key.equals(activeAudioLease)) activeAudioLease = "";
+        }
+    }
+
+    private String audioCacheId(JSONObject info) {
+        if (info == null) return "";
+        String v = info.optString("songmid", "");
+        if (!v.isEmpty()) return v;
+        v = info.optString("id", "");
+        if (!v.isEmpty()) return v;
+        v = info.optString("hash", "");
+        if (!v.isEmpty()) return v;
+        return info.optString("copyrightId", "");
+    }
+
+    private String audioCacheKey(String platform, JSONObject info, String quality) {
+        String q = (quality == null || quality.isEmpty()) ? "320k" : quality;
+        return platform + "|" + audioCacheId(info) + "|" + q;
+    }
+
+    private String sha1Hex(String s) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-1");
+            byte[] d = md.digest(s.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format(Locale.US, "%02x", b & 0xff));
+            return sb.toString();
+        } catch (Throwable t) { return Integer.toHexString(s.hashCode()); }
+    }
+
+    private File audioCacheFile(String key) { return new File(audioCacheDir, sha1Hex(key) + ".audio"); }
+    private File audioCacheMetaFile(String key) { return new File(audioCacheDir, sha1Hex(key) + ".json"); }
+
+    private JSONObject audioCacheMeta(String key) {
+        try {
+            File f = audioCacheMetaFile(key);
+            if (!f.isFile()) return new JSONObject();
+            String raw = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            return new JSONObject(raw);
+        } catch (Throwable t) { return new JSONObject(); }
+    }
+
+    private File audioCacheHit(String key) {
+        try {
+            File f = audioCacheFile(key);
+            if (!f.isFile() || f.length() <= 0) return null;
+            f.setLastModified(System.currentTimeMillis()); // 命中刷新访问时间，用于 LRU 淘汰
+            return f;
+        } catch (Throwable t) { return null; }
+    }
+
+    private void audioCacheRemove(String key) {
+        dropAudioLease(key);
+        try { File f = audioCacheFile(key); if (f.exists()) f.delete(); } catch (Throwable t) { /* ignore */ }
+        try { File m = audioCacheMetaFile(key); if (m.exists()) m.delete(); } catch (Throwable t) { /* ignore */ }
+    }
+
+    private void audioCacheClear() {
+        synchronized (audioLeases) { audioLeases.clear(); activeAudioLease = ""; }
+        try { deleteRecursive(audioCacheDir); } catch (Throwable t) { /* ignore */ }
+        try { audioCacheDir.mkdirs(); } catch (Throwable t) { /* ignore */ }
+    }
+
+    private boolean isCacheableAudioUrl(String url) {
+        String s = url == null ? "" : url.trim();
+        if (!s.startsWith("http://") && !s.startsWith("https://")) return false;
+        String lower = s.toLowerCase(Locale.US);
+        return !lower.matches(".*\\.(m3u8|m3u)(\\?.*|#.*|$)");
+    }
+
+    private final Map<String, Object> audioDownloadLocks = new HashMap<>();
+
+    private File audioCacheDownload(String url, String key, JSONObject meta) throws Exception {
+        if (key == null || key.isEmpty()) throw new IOException("缺少缓存键");
+        Object lock;
+        synchronized (audioDownloadLocks) {
+            lock = audioDownloadLocks.get(key);
+            if (lock == null) { lock = new Object(); audioDownloadLocks.put(key, lock); }
+        }
+        synchronized (lock) {
+            // 复用并发下载：同一缓存键的请求排队后直接命中已写好的文件
+            File hit = audioCacheHit(key);
+            if (hit != null && hit.length() > 0) return hit;
+            return audioCacheDownloadLocked(url, key, meta);
+        }
+    }
+
+    private File audioCacheDownloadLocked(String url, String key, JSONObject meta) throws Exception {
+        if (key == null || key.isEmpty()) throw new IOException("缺少缓存键");
+        if (!isCacheableAudioUrl(url)) throw new IOException("仅缓存 http(s) 音频链接");
+        String current = url;
+        for (int hop = 0; hop <= AUDIO_MAX_REDIRECTS; hop++) {
+            URL u = new URL(current);
+            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(25000);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) EchoMusic");
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) throw new IOException("音频下载重定向地址为空");
+                current = new URL(u, loc).toString();
+                continue;
+            }
+            if (code != 200 && code != 206) {
+                conn.disconnect();
+                throw new IOException("音频下载失败：HTTP " + code);
+            }
+            long declared = conn.getContentLengthLong();
+            if (declared > AUDIO_MAX_BYTES) {
+                conn.disconnect();
+                throw new IOException("音频文件过大，已跳过缓存");
+            }
+            // 缓存准入（响应头阶段）：HTML/JSON 错误页与明显过小文件直接拒绝
+            String contentType = conn.getContentType();
+            if (isRejectedAudioContentType(contentType)) {
+                conn.disconnect();
+                throw new IOException("响应不是音频内容（Content-Type: " + (contentType == null ? "" : contentType) + "），已跳过缓存");
+            }
+            if (declared > 0 && declared < AUDIO_MIN_BYTES) {
+                conn.disconnect();
+                throw new IOException("音频文件过小，已跳过缓存");
+            }
+            if (!audioCacheDir.exists()) audioCacheDir.mkdirs();
+            File dest = audioCacheFile(key);
+            File tmp = new File(audioCacheDir, dest.getName() + "." + System.nanoTime() + ".part");
+            long bytes = 0;
+            InputStream in = null;
+            OutputStream out = null;
+            boolean success = false;
+            ByteArrayOutputStream prefix = new ByteArrayOutputStream();
+            try {
+                in = conn.getInputStream();
+                out = new FileOutputStream(tmp);
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    bytes += n;
+                    if (bytes > AUDIO_MAX_BYTES) throw new IOException("音频文件过大，已跳过缓存");
+                    if (prefix.size() < AUDIO_PREFIX_BYTES) {
+                        int rem = AUDIO_PREFIX_BYTES - prefix.size();
+                        prefix.write(buf, 0, Math.min(rem, n));
+                    }
+                    out.write(buf, 0, n);
+                }
+                out.flush();
+                success = true;
+            } finally {
+                try { if (out != null) out.close(); } catch (Throwable t) { /* ignore */ }
+                try { if (in != null) in.close(); } catch (Throwable t) { /* ignore */ }
+                conn.disconnect();
+                if (!success) tmp.delete();
+            }
+            if (bytes <= 0) { tmp.delete(); throw new IOException("音频内容为空"); }
+            // 缓存准入（内容阶段）：过小文件 / HTML/JSON 错误页不落盘
+            if (bytes < AUDIO_MIN_BYTES) { tmp.delete(); throw new IOException("音频文件过小（疑似错误页或提示音），已跳过缓存"); }
+            if (looksLikeNonAudio(prefix.toByteArray())) { tmp.delete(); throw new IOException("响应内容不是音频（疑似 HTML/JSON 错误页），已跳过缓存"); }
+            if (dest.exists()) dest.delete();
+            if (!tmp.renameTo(dest)) { tmp.delete(); throw new IOException("写入音频缓存失败"); }
+            try {
+                JSONObject full = meta == null ? new JSONObject() : new JSONObject(meta.toString());
+                full.put("bytes", bytes);
+                full.put("key", key);
+                full.put("cachedAt", System.currentTimeMillis());
+                Files.write(audioCacheMetaFile(key).toPath(), full.toString().getBytes(StandardCharsets.UTF_8));
+            } catch (Throwable t) { /* ignore */ }
+            return dest;
+        }
+        throw new IOException("音频下载重定向过多");
+    }
+
+    private void pruneAudioCache() {
+        try {
+            int limitMB = readCacheLimitMB();
+            if (limitMB <= 0) return;
+            long maxBytes = limitMB * 1048576L;
+            File[] list = audioCacheDir.listFiles();
+            if (list == null) return;
+            List<File> audios = new ArrayList<>();
+            long total = 0;
+            for (File f : list) {
+                if (f != null && f.isFile() && f.getName().endsWith(".audio")) {
+                    audios.add(f);
+                    total += f.length();
+                }
+            }
+            if (total <= maxBytes) return;
+            final Set<String> pinned = new HashSet<>();
+            synchronized (audioLeases) {
+                for (String k : audioLeases.keySet()) pinned.add(sha1Hex(k) + ".audio");
+            }
+            java.util.Collections.sort(audios, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+            for (File f : audios) {
+                if (total <= maxBytes) break;
+                if (pinned.contains(f.getName())) continue; // 正在播放的缓存文件不参与淘汰
+                long sz = f.length();
+                if (f.delete()) total -= sz;
+                String metaName = f.getName().replace(".audio", ".json");
+                File m = new File(audioCacheDir, metaName);
+                if (m.exists()) m.delete();
+            }
+        } catch (Throwable t) { /* ignore */ }
+    }
+
+    private void cacheAudioInBackground(final String platform, final JSONObject info, final String quality, final String url, final String sourceId, final String sourceName) {
+        if (!isCacheableAudioUrl(url)) return;
+        final String key = audioCacheKey(platform, info, quality);
+        try {
+            pool.execute(() -> {
+                try {
+                    JSONObject meta = new JSONObject();
+                    meta.put("platform", platform);
+                    meta.put("quality", quality);
+                    meta.put("sourceId", sourceId == null ? "" : sourceId);
+                    meta.put("sourceName", sourceName == null ? "" : sourceName);
+                    audioCacheDownload(url, key, meta);
+                    pruneAudioCache();
+                } catch (Throwable t) { /* ignore */ }
+            });
+        } catch (Throwable t) { /* ignore */ }
+    }
+
+    private Object audioCacheLookup(JSONObject data) {
+        JSONObject o = new JSONObject();
+        try {
+            String platform = data.optString("platform", "");
+            String quality = data.optString("quality", "320k");
+            JSONObject info = data.optJSONObject("info");
+            if (info == null) info = new JSONObject();
+            o.put("ok", true);
+            o.put("hit", false);
+            if (platform.isEmpty() || "local".equals(platform) || "demo".equals(platform)) return o;
+            Set<String> excluded = new HashSet<>();
+            JSONArray ex = data.optJSONArray("exclude");
+            if (ex != null) for (int i = 0; i < ex.length(); i++) excluded.add(ex.optString(i, ""));
+            String key = audioCacheKey(platform, info, quality);
+            File hit = audioCacheHit(key);
+            if (hit == null) return o;
+            JSONObject meta = audioCacheMeta(key);
+            String sid = meta.optString("sourceId", "");
+            if (!sid.isEmpty() && excluded.contains(sid)) {
+                audioCacheRemove(key); // 该音源缓存文件播放失败：删除后重新解析
+                return o;
+            }
+            noteAudioLease(key);
+            o.put("hit", true);
+            o.put("url", Uri.fromFile(hit).toString());
+            o.put("sourceId", sid);
+            o.put("sourceName", meta.optString("sourceName", ""));
+            o.put("cached", true);
+            o.put("audioCached", true);
+            o.put("bytes", hit.length());
+        } catch (Throwable t) { /* ignore */ }
+        return o;
+    }
+
+    private Object audioCacheWarm(JSONObject data) {
+        try {
+            String platform = data.optString("platform", "");
+            String quality = data.optString("quality", "320k");
+            String url = data.optString("url", "");
+            JSONObject info = data.optJSONObject("info");
+            if (info == null) info = new JSONObject();
+            if (!platform.isEmpty() && !"local".equals(platform) && !"demo".equals(platform) && isCacheableAudioUrl(url)) {
+                cacheAudioInBackground(platform, info, quality, url, data.optString("sourceId", ""), data.optString("sourceName", ""));
+            }
+            JSONObject o = ok();
+            o.put("warmed", true);
+            return o;
+        } catch (Throwable t) { return fail(friendlyError(t)); }
+    }
+
+    private Object audioPrefetch(JSONObject data) {
+        try {
+            String platform = data.optString("platform", "");
+            String quality = data.optString("quality", "320k");
+            JSONObject info = data.optJSONObject("info");
+            if (info == null) info = new JSONObject();
+            if ("local".equals(platform) || "demo".equals(platform)) {
+                JSONObject o = fail("该音源无需预加载");
+                o.put("cached", false);
+                return o;
+            }
+            Set<String> excluded = new HashSet<>();
+            JSONArray ex = data.optJSONArray("exclude");
+            if (ex != null) for (int i = 0; i < ex.length(); i++) excluded.add(ex.optString(i, ""));
+            String key = audioCacheKey(platform, info, quality);
+            File hit = audioCacheHit(key);
+            if (hit != null) {
+                JSONObject meta = audioCacheMeta(key);
+                String sid = meta.optString("sourceId", "");
+                if (sid.isEmpty() || !excluded.contains(sid)) {
+                    JSONObject o = ok();
+                    o.put("cached", true);
+                    o.put("audioCached", true);
+                    o.put("url", Uri.fromFile(hit).toString());
+                    o.put("sourceId", sid);
+                    o.put("sourceName", meta.optString("sourceName", ""));
+                    o.put("bytes", hit.length());
+                    return o;
+                }
+                audioCacheRemove(key);
+            }
+            String url = data.optString("url", "");
+            String sid = data.optString("sourceId", "");
+            String sname = data.optString("sourceName", "");
+            if (url.isEmpty()) {
+                JSONObject r = OnlineApi.resolveUrl(platform, info, quality);
+                url = r.optString("url", "");
+                sid = r.optString("sourceId", "");
+                sname = r.optString("sourceName", "");
+            }
+            JSONObject o = ok();
+            o.put("url", url);
+            o.put("sourceId", sid);
+            o.put("sourceName", sname);
+            o.put("cached", false);
+            if (!isCacheableAudioUrl(url)) return o;
+            try {
+                JSONObject meta = new JSONObject();
+                meta.put("platform", platform);
+                meta.put("quality", quality);
+                meta.put("sourceId", sid);
+                meta.put("sourceName", sname);
+                File f = audioCacheDownload(url, key, meta);
+                pruneAudioCache();
+                o.put("url", Uri.fromFile(f).toString());
+                o.put("audioCached", true);
+                o.put("bytes", f.length());
+            } catch (Throwable t) {
+                o.put("audioCached", false);
+                o.put("cacheError", friendlyError(t));
+            }
+            return o;
+        } catch (Throwable t) {
+            JSONObject o = fail(friendlyError(t));
+            try { o.put("cached", false); } catch (Exception e) { /* ignore */ }
+            return o;
+        }
+    }
+
     private Object sourcesResolve(JSONObject data) throws Exception {
         String platform = data.optString("platform", "");
         String quality = data.optString("quality", "128k");
@@ -1542,8 +2058,30 @@ public class EchoBridge {
             o.put("sourceName", "本地");
             return o;
         }
+        // 音频磁盘缓存优先：命中后直接返回本地文件，切歌/重播无需联网
+        Set<String> excluded = new HashSet<>();
+        JSONArray exArr = data.optJSONArray("exclude");
+        if (exArr != null) for (int i = 0; i < exArr.length(); i++) excluded.add(exArr.optString(i, ""));
+        String key = audioCacheKey(platform, info, quality);
+        File cached = audioCacheHit(key);
+        if (cached != null) {
+            JSONObject meta = audioCacheMeta(key);
+            String sid = meta.optString("sourceId", "");
+            if (sid.isEmpty() || !excluded.contains(sid)) {
+                noteAudioLease(key);
+                JSONObject o = ok();
+                o.put("url", Uri.fromFile(cached).toString());
+                o.put("sourceId", sid);
+                o.put("sourceName", meta.optString("sourceName", ""));
+                o.put("cached", true);
+                o.put("audioCached", true);
+                return o;
+            }
+            audioCacheRemove(key); // 该音源缓存文件播放失败：删除后重新解析
+        }
         JSONObject r = OnlineApi.resolveUrl(platform, info, quality);
         r.put("ok", true);
+        cacheAudioInBackground(platform, info, quality, r.optString("url", ""), r.optString("sourceId", ""), r.optString("sourceName", ""));
         return r;
     }
 

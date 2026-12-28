@@ -1,6 +1,6 @@
 /* 网易云账号：扫码登录 + 心动模式接口（weapi），桌面端与安卓 WebView 共用
  * - 桌面端：加密与请求由主进程 netease:weapi 通道完成，会话通过 netease:session* 通道加密保存
- * - 安卓端：渲染层用 EchoNative.syncCall('aes') + BigInt RSA 构造 weapi 参数，经 sources:http 发送，会话存 localStorage
+ * - 安卓端：渲染层用 EchoNative.syncCall('aes') + BigInt RSA 构造 weapi 参数，经 sources:http 发送，会话存 Android Keystore 加密存储
  */
 (function () {
   'use strict';
@@ -192,10 +192,35 @@
     return function () { changeListeners = changeListeners.filter(x => x !== fn); };
   }
 
+  /* ------------------------------ 安卓端安全存储（Android Keystore AES-GCM） ------------------------------ */
+  function mobileSecretInvoke(op, key, value) {
+    if (!(window.echoAPI && window.echoAPI.invoke)) return Promise.resolve(null);
+    const payload = { key: key };
+    if (value !== undefined) payload.value = value;
+    return window.echoAPI.invoke('secret:' + op, payload).catch(() => null);
+  }
+  async function mobileSecretSet(key, value) {
+    const r = await mobileSecretInvoke('set', key, value);
+    return !!(r && r.ok);
+  }
+  async function mobileSecretGet(key) {
+    const r = await mobileSecretInvoke('get', key);
+    return (r && r.ok && typeof r.value === 'string') ? r.value : null;
+  }
+  async function mobileSecretDelete(key) {
+    const r = await mobileSecretInvoke('delete', key);
+    return !!(r && r.ok);
+  }
+
   async function persist() {
     try {
+      const payload = JSON.stringify(session || {});
       if (isMobile()) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session || {}));
+        const saved = await mobileSecretSet(SESSION_KEY, payload);
+        try {
+          if (saved) localStorage.removeItem(SESSION_KEY);
+          else localStorage.setItem(SESSION_KEY, payload); // Keystore 不可用时退回旧存储，避免登录态丢失
+        } catch (e2) { /* ignore */ }
       } else if (window.echoAPI && window.echoAPI.invoke) {
         await window.echoAPI.invoke('netease:sessionSet', session || {});
       }
@@ -309,8 +334,21 @@
   async function loadInitial() {
     try {
       if (isMobile()) {
-        const raw = localStorage.getItem(SESSION_KEY);
-        if (raw) session = JSON.parse(raw);
+        const raw = await mobileSecretGet(SESSION_KEY);
+        if (raw) {
+          try { session = JSON.parse(raw); } catch (e2) { session = null; }
+        } else {
+          // 首启迁移：把旧版 localStorage 中的明文会话搬进 Android Keystore 并删除旧键
+          let legacy = null;
+          try { legacy = localStorage.getItem(SESSION_KEY); } catch (e3) { legacy = null; }
+          if (legacy) {
+            try {
+              session = JSON.parse(legacy);
+              const migrated = await mobileSecretSet(SESSION_KEY, legacy);
+              if (migrated) { try { localStorage.removeItem(SESSION_KEY); } catch (e4) { /* ignore */ } }
+            } catch (e5) { session = null; }
+          }
+        }
       } else if (window.echoAPI && window.echoAPI.invoke) {
         session = await window.echoAPI.invoke('netease:sessionGet');
       }
@@ -418,7 +456,9 @@
     const anon = session && session.anon;
     session = anon ? { anon: anon } : null;
     if (isMobile()) {
-      try { if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session)); else localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+      try { await mobileSecretDelete(SESSION_KEY); } catch (e) { /* ignore */ }
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+      if (session) await persist();
     } else if (window.echoAPI && window.echoAPI.invoke) {
       try { await window.echoAPI.invoke('netease:sessionClear'); } catch (e) { /* ignore */ }
       if (session) { try { await window.echoAPI.invoke('netease:sessionSet', session); } catch (e) { /* ignore */ } }

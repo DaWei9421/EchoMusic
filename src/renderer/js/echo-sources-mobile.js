@@ -731,6 +731,11 @@
     if (platform === 'demo' || platform === 'local') return window.__echoNativeInvoke('sources:resolveUrl', data);
     var quality = data.quality || '128k';
     var exclude = Array.isArray(data.exclude) ? data.exclude : [];
+    // 命中安卓本地音频缓存时直接播放本地文件，无需再次联网解析
+    try {
+      var cachedHit = await window.__echoNativeInvoke('audio:cacheLookup', data);
+      if (cachedHit && cachedHit.ok && cachedHit.hit && cachedHit.url) return cachedHit;
+    } catch (e) { /* 老版本无缓存能力时继续正常解析 */ }
     // 逐个源尝试（短路返回）：某个源解析失败/超时/返回空链接时，立刻尝试下一个源
     var candidates = enabledSourceCandidates(platform, 'musicUrl', exclude);
     var failures = [];
@@ -742,7 +747,17 @@
       try {
         var res = await invokeSource(rec, { source: platform, action: 'musicUrl', info: { type: quality, quality: quality, musicInfo: info } }, Math.min(9000, remaining));
         var url = typeof res === 'string' ? res : (res && (res.url || res.musicUrl || res.data)) || '';
-        if (url && typeof url === 'string') return { ok: true, url: url.trim(), sourceId: rec.id, sourceName: rec.name, tried: failures.length };
+        if (url && typeof url === 'string') {
+          var finalUrl = url.trim();
+          try {
+            // 后台写入安卓本地音频缓存，下次播放/切歌可直接命中本地文件
+            var warm = window.__echoNativeInvoke('audio:cacheWarm', Object.assign({}, data, {
+              url: finalUrl, sourceId: rec.id, sourceName: rec.name,
+            }));
+            if (warm && warm.catch) warm.catch(function () {});
+          } catch (e2) { /* ignore */ }
+          return { ok: true, url: finalUrl, sourceId: rec.id, sourceName: rec.name, tried: failures.length };
+        }
         failures.push(rec.name + '：没有返回可用的播放链接');
       } catch (e) {
         failures.push(rec.name + '：' + ((e && e.message) || String(e)));
@@ -760,6 +775,23 @@
     }
   }
 
+  // 预加载：先解析地址，再交给安卓原生下载并写入本地音频缓存，返回可直接播放的本地地址
+  async function localAudioPrefetch(data) {
+    var platform = String(data.platform || '');
+    if (platform === 'demo' || platform === 'local') return { ok: false, cached: false, error: '该音源无需预加载' };
+    var res = await localResolve(data);
+    if (!res || !res.ok || !res.url) return { ok: false, cached: false, error: (res && res.error) || '无法获取播放链接' };
+    if (res.audioCached) return Object.assign({ cached: true }, res);
+    if (typeof window.__echoNativeInvoke !== 'function') return Object.assign({ cached: false }, res);
+    try {
+      var cached = await window.__echoNativeInvoke('audio:prefetch', Object.assign({}, data, {
+        url: res.url, sourceId: res.sourceId || '', sourceName: res.sourceName || '',
+      }));
+      if (cached && cached.ok && cached.url) return cached;
+    } catch (e) { /* 预下载失败时退回仅解析地址 */ }
+    return Object.assign({ cached: false }, res);
+  }
+
   async function localLyric(data) {
     await ensureBooted();
     var platform = String(data.platform || '');
@@ -773,7 +805,13 @@
         var res = await invokeSource(rec, { source: platform, action: 'lyric', info: { type: data.quality || '128k', quality: data.quality || '128k', musicInfo: info } }, 8000);
         var out = null;
         if (typeof res === 'string' && res.trim()) out = { lyric: res, tlyric: '' };
-        else if (res && typeof res === 'object') out = { lyric: res.lyric || res.lrc || '', tlyric: res.tlyric || '' };
+        else if (res && typeof res === 'object') {
+          out = {
+            lyric: res.lyric || res.lrc || '', tlyric: res.tlyric || '',
+            romalrc: res.romalrc || res.rlyric || res.roma || '',
+            yrc: res.yrc || '', ytlrc: res.ytlrc || '', yrlrc: res.yrlrc || '',
+          };
+        }
         if (out && (out.lyric || out.tlyric)) return Object.assign({ ok: true, sourceId: rec.id }, out);
       } catch (e) { /* 尝试下一个音源 */ }
     }
@@ -959,6 +997,7 @@
       case 'sources:list': return listSources();
       case 'sources:search': return localSearch(data);
       case 'sources:resolveUrl': return localResolve(data);
+      case 'audio:prefetch': return localAudioPrefetch(data);
       case 'sources:lyric': return localLyric(data);
       case 'sources:setEnabled': return setEnabled(data);
       case 'sources:reload': return reloadSource(data);

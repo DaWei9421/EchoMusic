@@ -211,6 +211,17 @@ public class OnlineApi {
         return o;
     }
 
+    static JSONObject lyricObj(String lyric, String tlyric, String romalrc, String yrc, String ytlrc, String yrlrc) {
+        JSONObject o = lyricObj(lyric, tlyric);
+        try {
+            o.put("romalrc", romalrc == null ? "" : romalrc);
+            o.put("yrc", yrc == null ? "" : yrc);
+            o.put("ytlrc", ytlrc == null ? "" : ytlrc);
+            o.put("yrlrc", yrlrc == null ? "" : yrlrc);
+        } catch (Exception e) { /* ignore */ }
+        return o;
+    }
+
     static JSONObject track(String platform, String id, String name, String artist, String album, long duration, String cover, JSONObject info) {
         JSONObject t = new JSONObject();
         try {
@@ -287,10 +298,20 @@ public class OnlineApi {
     public static JSONObject neteaseLyric(Object id) {
         try {
             String sid = String.valueOf(id);
-            JSONObject j = wrapObj(get("https://music.163.com/api/song/lyric?id=" + enc(sid) + "&lv=1&kv=1&tv=-1", "https://music.163.com/"));
+            JSONObject j = wrapObj(get("https://music.163.com/api/song/lyric?id=" + enc(sid) + "&lv=1&kv=1&tv=-1&yv=1&rv=1", "https://music.163.com/"));
             JSONObject l = j.optJSONObject("lrc");
             JSONObject tl = j.optJSONObject("tlyric");
-            return lyricObj(l != null ? l.optString("lyric", "") : "", tl != null ? tl.optString("tlyric", "") : "");
+            JSONObject rl = j.optJSONObject("romalrc");
+            JSONObject y = j.optJSONObject("yrc");
+            JSONObject yt = j.optJSONObject("ytlrc");
+            JSONObject yr = j.optJSONObject("yrlrc");
+            return lyricObj(
+                    l != null ? l.optString("lyric", "") : "",
+                    tl != null ? tl.optString("tlyric", "") : "",
+                    rl != null ? rl.optString("lyric", "") : "",
+                    y != null ? y.optString("yrc", "") : "",
+                    yt != null ? yt.optString("lyric", "") : "",
+                    yr != null ? yr.optString("lyric", "") : "");
         } catch (Exception e) {
             return lyricObj("", "");
         }

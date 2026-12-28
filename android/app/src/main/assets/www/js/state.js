@@ -33,7 +33,8 @@
         theme: 'light', accent: '#ec4141', playQuality: '320k', downloadQuality: '320k', downloadDir: '',
         desktopLyric: false, volume: 0.8, muted: false, mode: 'loop', searchPlatform: 'wy', heartMode: false,
         closeToTray: true, minimizeToTray: false, mediaKeys: true,
-        playbackRate: 1, lyricOffsetMs: 0, eqPreset: 'off',
+        playbackRate: 1, lyricOffsetMs: 0, eqPreset: 'off', loudnessNormalize: true,
+        lyricFontSize: 34, lyricFontWeight: 700, lyricAlign: 'auto',
         autoSwitchSource: true, updateCheckedAt: 0,
       },
       liked: [], recent: [], playlists: [], localFolders: [], localTracks: [], downloads: [],
@@ -58,7 +59,7 @@
       key: t.key, source: t.source, id: t.id, name: t.name || '未知歌曲', artist: t.artist || '未知歌手',
       album: t.album || '', duration: t.duration || 0, cover: t.cover || '', info: t.info || null,
     };
-    if (t.source === 'local') { o.url = t.url; o.localPath = t.localPath; o.format = t.format || ''; o.bitrate = t.bitrate || 0; o.size = t.size || 0; o.lyric = t.lyric || undefined; o.addedAt = t.addedAt || 0; }
+    if (t.source === 'local') { o.url = t.url; o.localPath = t.localPath; o.format = t.format || ''; o.bitrate = t.bitrate || 0; o.size = t.size || 0; o.lyric = t.lyric || undefined; o.gain = t.gain || undefined; o.addedAt = t.addedAt || 0; }
     if (t.source === 'demo' && t.url) o.url = t.url;
     return o;
   }

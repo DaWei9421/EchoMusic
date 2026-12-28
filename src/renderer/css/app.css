@@ -631,21 +631,49 @@ html[data-theme="dark"] .src-badge.mg{background:#3a1830;color:#ff8ac6}
 .lp-ctrl.main .icon{width:24px;height:24px}
 .lp-right{flex:1;min-width:0;height:100%;position:relative;display:flex;align-items:center;justify-content:center}
 .lp-lyrics{
-  width:100%;height:100%;max-height:560px;overflow-y:auto;padding:34% 20px 34% 20px;text-align:center;scrollbar-width:none;
+  width:100%;height:100%;max-height:560px;overflow-y:auto;padding:34% 20px 34% 20px;text-align:var(--lp-text-align, center);scrollbar-width:none;
   -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 16%,#000 84%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0%,#000 16%,#000 84%,transparent 100%);
   scroll-behavior:smooth;
 }
 .lp-lyrics::-webkit-scrollbar{display:none}
-.lp-lyrics .l-line{padding:11px 8px;font-size:17px;line-height:1.65;color:rgba(255,255,255,.46);transition:color .3s,transform .3s,font-size .3s,opacity .3s;cursor:pointer;transform-origin:center;word-break:break-word}
+.lp-lyrics .l-line{padding:11px 8px;font-size:calc(var(--lp-fs, 34px) * .48);line-height:1.65;font-weight:var(--lp-fw, 700);color:rgba(255,255,255,.46);transition:color .3s,transform .3s,font-size .3s,opacity .3s;cursor:pointer;transform-origin:center;word-break:break-word}
 .lp-lyrics .l-line:hover{color:rgba(255,255,255,.8)}
-.lp-lyrics .l-line.active{color:#fff;font-size:23px;font-weight:700;transform:scale(1.02);text-shadow:0 2px 18px rgba(255,255,255,.25)}
+.lp-lyrics .l-line.active{color:#fff;font-size:calc(var(--lp-fs, 34px) * .6);font-weight:var(--lp-fw, 700);transform:scale(1.02);text-shadow:0 2px 18px rgba(255,255,255,.25)}
 .lp-lyrics .l-trans{display:block;font-size:.72em;font-weight:400;color:rgba(255,255,255,.55);margin-top:4px;line-height:1.5}
 .lp-lyrics .l-line.active .l-trans{color:rgba(255,255,255,.82)}
+.lp-lyrics .l-orig{display:inline}
+.lp-lyrics .l-word{display:inline}
+.lp-lyrics .l-roman{display:block;font-size:.72em;font-weight:400;color:rgba(255,255,255,.5);margin-top:4px;line-height:1.45;letter-spacing:.2px}
+.lp-lyrics .l-line.active .l-roman{color:rgba(255,255,255,.72)}
+.lp-lyrics .l-line.active .l-word{
+  text-shadow:none;color:transparent;
+  background:linear-gradient(90deg,#fff 0%,#fff var(--p,0%),rgba(255,255,255,.45) var(--p,0%),rgba(255,255,255,.45) 100%);
+  -webkit-background-clip:text;background-clip:text;
+}
+#lyric-page.lp-hide-trans .l-trans,#lyric-page.lp-hide-trans .l-roman{display:none!important}
 .lp-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:rgba(255,255,255,.6)}
 .lp-empty-icon{width:74px;height:74px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;margin-bottom:6px}
 .lp-empty-icon .icon{width:34px;height:34px}
 .lp-empty-title{font-size:17px;font-weight:600;color:rgba(255,255,255,.85)}
 .lp-empty-sub{font-size:12.5px}
+
+/* 双态歌词：用户浏览时显示“回到当前”；纯文本歌词全部点亮、不可跳转 */
+.lp-lyrics-wrap{position:relative}
+.lp-follow-btn{
+  position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;
+  height:34px;padding:0 15px;border-radius:999px;display:flex;align-items:center;gap:7px;
+  border:1px solid rgba(255,255,255,.22);background:rgba(18,18,22,.62);color:#fff;
+  font-size:12px;letter-spacing:.2px;cursor:pointer;white-space:nowrap;
+  -webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);
+  box-shadow:0 8px 22px rgba(0,0,0,.38);
+}
+.lp-follow-btn:hover{background:rgba(30,30,36,.78)}
+.lp-follow-btn[hidden]{display:none!important}
+.lp-follow-dot{width:7px;height:7px;border-radius:50%;background:#ff8a73;box-shadow:0 0 10px rgba(255,138,115,.9);animation:lpPulse 1.4s ease-in-out infinite}
+@keyframes lpPulse{0%,100%{opacity:.55;transform:scale(.85)}50%{opacity:1;transform:scale(1.1)}}
+#lyric-page.lp-plain .l-line{cursor:default;color:#fff}
+#lyric-page.lp-plain .l-line:hover{color:#fff}
+#lyric-page.lp-plain .l-line.active{transform:none;text-shadow:0 1px 14px rgba(0,0,0,.35)}
 
 /* ============ 模态框 ============ */
 .modal-mask{position:fixed;inset:0;background:var(--mask);z-index:100;display:grid;place-items:center;padding:24px;animation:fadeIn .16s ease}

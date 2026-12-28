@@ -206,7 +206,7 @@
         <div class="lp-lyrics-head">
           <span class="lp-lyrics-tag">LYRICS · 歌词</span>
           <div class="lp-lyrics-tools">
-            <button class="lp-tool" id="lp-trans" title="显示 / 隐藏翻译">翻译</button>
+            <button class="lp-tool" id="lp-trans" title="显示 / 隐藏翻译与罗马音">翻译</button>
             <button class="lp-tool" id="lp-focus2" title="专注歌词模式">专注</button>
             <button class="lp-tool" id="lp-search2" title="搜索并匹配歌词">搜索歌词</button>
           </div>
@@ -214,13 +214,14 @@
         <div class="lp-lyrics-wrap">
           <div class="lp-rail"><i></i></div>
           <div class="lp-lyrics" id="lp-lyrics"><div class="lp-inner" id="lp-inner"></div></div>
+          <button class="lp-follow-btn" id="lp-follow" type="button" hidden><span class="lp-follow-dot"></span>回到当前</button>
         </div>
         <div class="lp-empty" id="lp-empty" hidden>
           <div class="lp-empty-icon"><svg class="icon"><use href="#i-lyric"/></svg></div>
           <div class="lp-empty-title">暂无歌词</div>
           <div class="lp-empty-sub">纯音乐，请静心聆听</div>
         </div>
-        <div class="lp-lyric-hint"><span>点击任意歌词跳转到对应位置 · 滚轮浏览</span><span><b>空格</b> 播放 / 暂停</span></div>
+        <div class="lp-lyric-hint"><span>点击任意歌词跳转 · 滚动或拖动浏览歌词</span><span><b>空格</b> 播放 / 暂停</span></div>
       </div>
     </div>
     <div class="lp-focus-dock" id="lp-focus-dock">
@@ -250,7 +251,11 @@
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/echo-netease.js"></script>
 <script src="js/util.js"></script>
+<script src="js/lyric-engine.js"></script>
 <script src="js/lyric.js"></script>
+<script src="js/failure-policy.js"></script>
+<script src="js/playback-machine.js"></script>
+<script src="js/loudness.js"></script>
 <script src="js/state.js"></script>
 <script src="js/player.js"></script>
 <script src="js/views.js"></script>

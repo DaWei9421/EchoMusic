@@ -537,6 +537,17 @@
     const eqLabels = P.EQ_LABELS || { off: '关闭' };
     const eqOpts = Object.keys(eqLabels).map(k => '<option value="' + esc(k) + '"' + ((s.eqPreset || 'off') === k ? ' selected' : '') + '>' + esc(eqLabels[k]) + '</option>').join('');
     const lyricOffset = Math.round(Number(s.lyricOffsetMs) || 0);
+    const lyricSize = Math.max(16, Math.min(96, Math.round(Number(s.lyricFontSize) || 34)));
+    const lyricWeight = Math.max(100, Math.min(900, Math.round((Number(s.lyricFontWeight) || 700) / 100) * 100));
+    const isMob = document.documentElement.classList.contains('mobile');
+    const lyricAlign = (s.lyricAlign === 'left' || s.lyricAlign === 'center' || s.lyricAlign === 'right')
+      ? s.lyricAlign : (isMob ? 'center' : 'left');
+    const weightOpts = [100, 200, 300, 400, 500, 600, 700, 800, 900].map(w =>
+      '<option value="' + w + '"' + (w === lyricWeight ? ' selected' : '') + '>' + w + (w === 400 ? ' 常规' : (w === 700 ? ' 加粗' : '')) + '</option>'
+    ).join('');
+    const alignOpts = [['left', '左对齐'], ['center', '居中'], ['right', '右对齐']].map(a =>
+      '<option value="' + a[0] + '"' + (a[0] === lyricAlign ? ' selected' : '') + '>' + a[1] + '</option>'
+    ).join('');
     const dlDir = V.downloadDir();
     const isDefaultDir = !s.downloadDir;
 
@@ -573,9 +584,20 @@
               '<div class="set-row-ctrl"><select class="select" id="set-rate">' + rateOpts + '</select></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">均衡器</div><div class="set-row-desc">流行 / 摇滚 / 爵士 / 古典 / 重低音 / 人声等预设，仅对本地与已下载歌曲生效（在线音源受跨域限制）</div></div>' +
               '<div class="set-row-ctrl"><select class="select" id="set-eq">' + eqOpts + '</select></div></div>' +
+            '<div class="set-row"><div class="set-row-info"><div class="set-row-label">响度归一化</div><div class="set-row-desc">按曲目 ReplayGain 元数据自动平衡音量，统一提升 4 dB 并用峰值限幅防止削波；无增益数据时保持原样（仅对本地与已缓存音频生效）</div></div>' +
+              '<div class="set-row-ctrl"><label class="switch"><input type="checkbox" id="set-loudness"' + (s.loudnessNormalize !== false ? ' checked' : '') + '><span class="switch-ui"></span></label></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">歌词偏移</div><div class="set-row-desc">歌词整体提前或延后（毫秒）；歌词比声音慢就填正数，比声音快就填负数</div></div>' +
               '<div class="set-row-ctrl"><input class="input" type="number" id="set-lyric-offset" min="-10000" max="10000" step="100" style="width:120px" value="' + lyricOffset + '"><span class="set-unit">ms</span>' +
                 '<button class="btn sm ghost" data-set="reset-lyric-offset">' + icon('refresh') + '归零</button></div></div>' +
+          '</div></div>' +
+
+          '<div class="set-group"><div class="set-group-title">' + icon('note') + '歌词显示</div><div class="set-card">' +
+            '<div class="set-row"><div class="set-row-info"><div class="set-row-label">歌词字号</div><div class="set-row-desc">当前高亮行字号，范围 16–96；未高亮行按比例缩小</div></div>' +
+              '<div class="set-row-ctrl"><input type="range" id="set-lyric-size" min="16" max="96" step="1" value="' + lyricSize + '" style="width:150px"><span class="set-unit" id="set-lyric-size-val">' + lyricSize + 'px</span></div></div>' +
+            '<div class="set-row"><div class="set-row-info"><div class="set-row-label">歌词字重</div><div class="set-row-desc">字重范围 100–900，数值越大越粗</div></div>' +
+              '<div class="set-row-ctrl"><select class="select" id="set-lyric-weight">' + weightOpts + '</select></div></div>' +
+            '<div class="set-row"><div class="set-row-info"><div class="set-row-label">歌词对齐</div><div class="set-row-desc">左对齐、居中或右对齐；未手动选择时桌面端左对齐、移动端居中</div></div>' +
+              '<div class="set-row-ctrl"><select class="select" id="set-lyric-align">' + alignOpts + '</select></div></div>' +
           '</div></div>' +
 
           '<div class="set-group desk-only"><div class="set-group-title">' + icon('mini') + '桌面与托盘</div><div class="set-card">' +
@@ -620,6 +642,8 @@
             cacheBlockHtml() +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">数据目录</div><div class="set-row-desc">歌单、收藏、播放记录、本地曲库索引与音源脚本都保存在这里</div></div>' +
               '<div class="set-row-ctrl"><span class="path-chip" title="' + esc(info.userData || '') + '">' + esc(info.userData || '—') + '</span><button class="btn sm ghost" data-set="open-userdata">' + icon('folder') + '打开</button></div></div>' +
+            '<div class="set-row"><div class="set-row-info"><div class="set-row-label">导出诊断包</div><div class="set-row-desc">导出应用版本、平台、音源状态摘要、最近错误与音频缓存统计为一个 JSON 文件，便于排查问题；不包含 Cookie、Token、账号凭据与带路径的完整 URL</div></div>' +
+              '<div class="set-row-ctrl"><button class="btn sm ghost" data-set="export-diagnostics">' + icon('export') + '导出诊断包</button></div></div>' +
             '<div class="set-row"><div class="set-row-info"><div class="set-row-label">备份与恢复</div><div class="set-row-desc">将所有歌单、收藏、播放记录、设置、音源脚本导出为一个 JSON 备份文件；恢复后会覆盖当前数据并重新载入界面</div></div>' +
               '<div class="set-row-ctrl">' +
                 '<button class="btn sm ghost" data-set="export-data">' + icon('export') + '备份数据</button>' +
@@ -891,6 +915,17 @@
         else U.toast('备份失败：' + ((res && res.error) || '未知错误'), 'error', 2600);
         return;
       }
+      if (act === 'export-diagnostics') {
+        btn.disabled = true;
+        let res;
+        try { res = await window.echoAPI.invoke('diagnostics:export'); }
+        catch (err) { res = { ok: false, error: (err && err.message) || String(err) }; }
+        btn.disabled = false;
+        if (!res || res.cancelled) return;
+        if (res.ok) U.toast('诊断包已导出：' + res.path + '（' + Math.max(1, Math.round((res.size || 0) / 1024)) + ' KB）', 'success', 3600);
+        else U.toast('导出诊断包失败：' + ((res && res.error) || '未知错误'), 'error', 2800);
+        return;
+      }
       if (act === 'import-data') {
         const ok = await U.confirmDialog({ title: '恢复数据', message: '恢复备份会覆盖当前的歌单、收藏、播放记录、设置与自定义音源，确定继续吗？', okText: '选择备份文件', danger: true, icon: 'import' });
         if (!ok) return;
@@ -909,6 +944,7 @@
           theme: 'light', accent: '#ec4141', playQuality: '320k', downloadQuality: '320k', downloadDir: '',
           desktopLyric: false, volume: 0.8, muted: false, mode: 'loop', searchPlatform: 'wy',
           closeToTray: true, minimizeToTray: false, mediaKeys: true, playbackRate: 1, lyricOffsetMs: 0, eqPreset: 'off',
+          loudnessNormalize: true, lyricFontSize: 34, lyricFontWeight: 700, lyricAlign: 'auto',
         });
         St.applyTheme();
         St.save();
@@ -935,6 +971,17 @@
         S.settings.eqPreset = t.value; St.save();
         if (P.setEqPreset) P.setEqPreset(t.value);
         U.toast('均衡器已切换为「' + ((P.EQ_LABELS && P.EQ_LABELS[t.value]) || t.value) + '」' + (t.value !== 'off' ? '（仅对本地 / 已下载歌曲生效）' : ''), 'success', 1800);
+      } else if (t.matches('#set-loudness')) {
+        S.settings.loudnessNormalize = t.checked; St.save();
+        if (P.setLoudnessNormalize) P.setLoudnessNormalize(t.checked);
+        U.toast(t.checked ? '已开启响度归一化（无增益数据时保持原样）' : '已关闭响度归一化', 'info', 1800);
+      } else if (t.matches('#set-lyric-weight')) {
+        S.settings.lyricFontWeight = Math.max(100, Math.min(900, Number(t.value) || 700)); St.save();
+        if (E.app && E.app.applyLyricStyle) E.app.applyLyricStyle();
+      } else if (t.matches('#set-lyric-align')) {
+        S.settings.lyricAlign = (t.value === 'center' || t.value === 'right') ? t.value : 'left'; St.save();
+        if (E.app && E.app.applyLyricStyle) E.app.applyLyricStyle();
+        U.toast('歌词对齐已更新', 'success', 1400);
       } else if (t.matches('#set-lyric-offset')) {
         let ms = Math.round(Number(t.value) || 0);
         ms = Math.max(-10000, Math.min(10000, ms));
@@ -953,6 +1000,17 @@
       } else if (t.matches('#accent-custom-input')) {
         St.setAccent(t.value);
         V.rerender();
+      }
+    });
+
+    root.addEventListener('input', e => {
+      const t = e.target;
+      if (t.matches('#set-lyric-size')) {
+        const v = Math.max(16, Math.min(96, Math.round(Number(t.value) || 34)));
+        S.settings.lyricFontSize = v; St.save();
+        const lab = root.querySelector('#set-lyric-size-val');
+        if (lab) lab.textContent = v + 'px';
+        if (E.app && E.app.applyLyricStyle) E.app.applyLyricStyle();
       }
     });
   };

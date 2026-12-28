@@ -11,6 +11,10 @@ const { JsonStore } = require('./src/main/store');
 const localMusic = require('./src/main/localMusic');
 const { SourceManager, parseScriptMeta } = require('./src/main/sourceRuntime');
 const online = require('./src/main/online');
+const { createSessionCodec } = require('./src/main/session-codec');
+const { createAudioCache, cacheKeyFor } = require('./src/main/audio-cache');
+const { createLogger, createDiagnostics } = require('./src/main/logger');
+const loudness = require('./src/renderer/js/loudness.js');
 
 const APP_DIR = __dirname;
 const PRELOAD = path.join(APP_DIR, 'preload.js');
@@ -60,6 +64,10 @@ let isQuitting = false;
 let store = null;
 let userDataDir = '';
 let coversDir = '';
+let audioCacheDir = '';
+let audioCache = null;
+let logger = null;
+let activeAudioLease = ''; // 当前播放曲目的音频缓存租约键
 let scriptsDir = '';
 let manager = null;
 let lastLyricPayload = {};
@@ -265,10 +273,83 @@ function pruneUrlCache() {
   while (urlCache.size > 500) { const first = urlCache.keys().next().value; urlCache.delete(first); }
 }
 
+function resolveAudioCacheKey(platform, info, quality) {
+  return cacheKeyFor(platform, info || {}, quality || '320k');
+}
+function audioCacheAllowed(platform) {
+  return !!audioCache && platform !== 'local' && platform !== 'demo';
+}
+function isCacheableAudioUrl(url) {
+  const s = String(url || '');
+  if (!/^https?:\/\//i.test(s)) return false;
+  return !/\.(m3u8|m3u)(\?|#|$)/i.test(s);
+}
+function pruneAudioCache() {
+  if (!audioCache) return null;
+  const limit = readCacheLimitMB();
+  if (limit <= 0) return null;
+  try { return audioCache.prune(limit * 1024 * 1024); } catch (e) { return null; }
+}
+// 读取音频文件的 ReplayGain 元数据（用于响度归一化；失败返回 null）
+async function readGainFromFile(file) {
+  try {
+    const mm = require('music-metadata');
+    const res = await mm.parseFile(file, { duration: false, skipCovers: true });
+    return loudness.parseGainMetadata(res.common || {}, res.native || null);
+  } catch (e) { return null; }
+}
+// 播放中的缓存文件持有租约，避免在预加载触发淘汰时被删除
+function noteAudioLease(audioKey) {
+  if (!audioCache || !audioKey) return;
+  if (activeAudioLease === audioKey) return;
+  if (activeAudioLease) audioCache.release(activeAudioLease);
+  audioCache.acquire(audioKey);
+  activeAudioLease = audioKey;
+}
+function dropAudioLease(audioKey) {
+  if (audioCache && audioKey) audioCache.release(audioKey);
+  if (activeAudioLease === audioKey) activeAudioLease = '';
+}
+// 解析出远端链接后在后台缓存音频文件，已缓存/并发下载由 audio-cache 内部去重
+function cacheAudioInBackground(platform, info, quality, url, sourceId, sourceName) {
+  if (!audioCacheAllowed(platform) || !isCacheableAudioUrl(url)) return;
+  const key = resolveAudioCacheKey(platform, info, quality);
+  audioCache.download(url, key, {
+    platform: platform, quality: quality || '320k', sourceId: sourceId || '', sourceName: sourceName || '',
+  }).then(async dl => {
+    try {
+      const gain = await readGainFromFile(dl && dl.path);
+      if (gain) audioCache.updateMeta(key, { gain });
+    } catch (e) { /* 元数据解析失败不影响缓存 */ }
+    const pruned = pruneAudioCache();
+    if (pruned && pruned.removed > 0 && logger) {
+      logger.info('audio.cache.pruned', { removed: pruned.removed, freedBytes: pruned.freedBytes, pinned: pruned.pinned || 0 });
+    }
+  }).catch(err => {
+    if (logger) logger.warn('audio.cache.download.failed', { platform, quality: quality || '320k', url, reason: (err && err.message) || String(err) });
+  });
+}
+
 async function resolvePlayUrl({ platform, info, quality, exclude }) {
   const cacheKey = resolveCacheKey(platform, info, quality);
   const excluded = new Set(Array.isArray(exclude) ? exclude : []);
-  // 先查缓存：已解析过的曲目直接命中，避免切歌/重播时重复等待音源解析
+  // 音频磁盘缓存优先：命中后直接返回本地文件，切歌/重播无需联网
+  if (audioCacheAllowed(platform)) {
+    const audioKey = resolveAudioCacheKey(platform, info, quality);
+    const local = audioCache.get(audioKey);
+    if (local) {
+      const meta = local.meta || {};
+      const sid = meta.sourceId || '';
+      if (!sid || !excluded.has(sid)) {
+        noteAudioLease(audioKey);
+        return { url: local.fileUrl, sourceId: sid, sourceName: meta.sourceName || '', cached: true, audioCached: true, gain: meta.gain || null };
+      }
+      // 该音源的缓存文件播放失败：释放租约、删除后重新解析其他音源
+      dropAudioLease(audioKey);
+      audioCache.remove(audioKey);
+    }
+  }
+  // 再查内存中的地址缓存：已解析过的曲目直接命中，避免切歌/重播时重复等待音源解析
   const hit = urlCache.get(cacheKey);
   if (hit && Date.now() - hit.at < RESOLVE_TTL) {
     if (!excluded.has(hit.sourceId)) return { url: hit.url, sourceId: hit.sourceId, sourceName: hit.sourceName, cached: true };
@@ -295,13 +376,63 @@ async function resolvePlayUrl({ platform, info, quality, exclude }) {
       url = normalizeAssetUrl(url.trim());
       urlCache.set(cacheKey, { url, sourceId: rec.id, sourceName: rec.name, at: Date.now() });
       pruneUrlCache();
+      cacheAudioInBackground(platform, info, quality, url, rec.id, rec.name);
+      if (logger) logger.info('source.resolve.ok', { platform, quality: quality || '320k', sourceId: rec.id, tried: failures.length, url });
       return { url, sourceId: rec.id, sourceName: rec.name, tried: failures.length };
     } catch (e) {
       failures.push(rec.name + '：' + ((e && e.message) ? e.message : String(e)));
+      if (logger) logger.warn('source.attempt.failed', { platform, sourceId: rec.id, error: (e && e.message) || String(e) });
     }
   }
   const detail = failures.slice(0, 4).join('；') + (failures.length > 4 ? '…' : '');
-  throw new Error('所有可用音源解析失败（共尝试 ' + failures.length + ' 个）：' + detail);
+  const errMsg = '所有可用音源解析失败（共尝试 ' + failures.length + ' 个）：' + detail;
+  if (logger) logger.error('source.resolve.failed', { platform, quality: quality || '320k', tried: failures.length, error: errMsg });
+  throw new Error(errMsg);
+}
+
+// 预加载：解析并下载音频到本地缓存，返回可直接播放的本地文件地址
+async function prefetchAudio({ platform, info, quality, exclude }) {
+  if (!audioCache) return { ok: false, cached: false, error: '音频缓存不可用' };
+  if (platform === 'local' || platform === 'demo') return { ok: false, cached: false, error: '该音源无需预加载' };
+  const excluded = new Set(Array.isArray(exclude) ? exclude : []);
+  const key = resolveAudioCacheKey(platform, info, quality);
+  const local = audioCache.get(key);
+  if (local) {
+    const meta = local.meta || {};
+    const sid = meta.sourceId || '';
+    if (!sid || !excluded.has(sid)) {
+      return { ok: true, cached: true, audioCached: true, url: local.fileUrl, sourceId: sid, sourceName: meta.sourceName || '', bytes: local.size, gain: meta.gain || null };
+    }
+    dropAudioLease(key);
+    audioCache.remove(key);
+  }
+  let res = null;
+  try { res = await resolvePlayUrl({ platform, info, quality, exclude }); }
+  catch (e) { return { ok: false, cached: false, error: (e && e.message) || String(e) }; }
+  if (!res || !res.url) return { ok: false, cached: false, error: '无法获取播放链接' };
+  if (res.audioCached) return Object.assign({ ok: true, cached: true }, res);
+  const sid = res.sourceId || '', sname = res.sourceName || '';
+  if (!isCacheableAudioUrl(res.url)) {
+    return { ok: true, cached: false, url: res.url, sourceId: sid, sourceName: sname };
+  }
+  try {
+    const dl = await audioCache.download(res.url, key, {
+      platform: platform, quality: quality || '320k', sourceId: sid, sourceName: sname,
+    });
+    let gain = null;
+    try {
+      gain = await readGainFromFile(dl.path);
+      if (gain) audioCache.updateMeta(key, { gain });
+    } catch (e2) { /* ignore */ }
+    const pruned = pruneAudioCache();
+    if (pruned && pruned.removed > 0 && logger) {
+      logger.info('audio.cache.pruned', { removed: pruned.removed, freedBytes: pruned.freedBytes, pinned: pruned.pinned || 0 });
+    }
+    return { ok: true, cached: false, audioCached: true, url: dl.fileUrl, sourceId: sid, sourceName: sname, bytes: dl.bytes, gain };
+  } catch (e) {
+    if (logger) logger.warn('audio.cache.download.failed', { platform, quality: quality || '320k', url: res.url, reason: (e && e.message) || String(e), viaPrefetch: true });
+    return { ok: true, cached: false, url: res.url, sourceId: sid, sourceName: sname, cacheError: (e && e.message) || String(e) };
+  }
 }
 
 async function fetchLyric({ platform, info }) {
@@ -309,10 +440,17 @@ async function fetchLyric({ platform, info }) {
   for (const src of enabledSourceCandidates(platform, 'lyric')) {
     try {
       const res = await manager.invoke(src.id, { source: platform, action: 'lyric', info: { musicInfo: info || {} } }, SEARCH_SOURCE_TIMEOUT);
-      if (typeof res === 'string' && res.trim()) return { lyric: res, tlyric: '', sourceId: src.id };
+      if (typeof res === 'string' && res.trim()) return { lyric: res, tlyric: '', romalrc: '', yrc: '', ytlrc: '', yrlrc: '', sourceId: src.id };
       if (res && typeof res === 'object') {
         const lyric = res.lyric || res.lrc || '';
-        if (lyric && String(lyric).trim()) return { lyric, tlyric: res.tlyric || '', sourceId: src.id };
+        if (lyric && String(lyric).trim()) {
+          return {
+            lyric, tlyric: res.tlyric || '',
+            romalrc: res.romalrc || res.rlyric || res.roma || '',
+            yrc: res.yrc || '', ytlrc: res.ytlrc || '', yrlrc: res.yrlrc || '',
+            sourceId: src.id,
+          };
+        }
       }
     } catch (e) { /* 尝试下一个音源 */ }
   }
@@ -745,6 +883,49 @@ async function handleExportData() {
   }
 }
 
+function buildDiagnosticsBundle() {
+  const recs = getRecords();
+  const sources = recs.map(rec => ({
+    id: rec.id, name: rec.name, enabled: !!rec.enabled,
+    loaded: !!(manager && manager.has(rec.id)),
+    platforms: Object.keys(rec.platforms || {}),
+    error: rec.error || '',
+  }));
+  let cache = null;
+  try {
+    const st = audioCache ? audioCache.stats() : null;
+    if (st) cache = { count: st.count, bytes: st.bytes, dirName: path.basename(st.dir), limitMB: readCacheLimitMB() };
+  } catch (e) { /* ignore */ }
+  return createDiagnostics({
+    version: app.getVersion(), platform: process.platform, arch: process.arch, versions: process.versions,
+    sources,
+    recentErrors: logger ? logger.getRecentErrors(30) : [],
+    cache,
+    settings: currentSettings(),
+    logTail: logger ? logger.getLogTail(80) : [],
+  });
+}
+
+async function handleExportDiagnostics() {
+  try {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+$/, '').replace('T', '-');
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: '导出诊断包',
+      defaultPath: path.join(app.getPath('documents'), 'echo-diagnostics-' + stamp + '.json'),
+      filters: [{ name: 'EchoMusic 诊断包', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, cancelled: true };
+    const bundle = buildDiagnosticsBundle();
+    fs.writeFileSync(res.filePath, JSON.stringify(bundle, null, 2), 'utf8');
+    const size = fs.statSync(res.filePath).size;
+    if (logger) logger.info('diagnostics.exported', { size, file: path.basename(res.filePath) });
+    return { ok: true, path: res.filePath, size };
+  } catch (e) {
+    if (logger) logger.error('diagnostics.export.failed', { error: (e && e.message) || String(e) });
+    return { ok: false, error: (e && e.message) || String(e) };
+  }
+}
+
 async function handleImportData() {
   try {
     const res = await dialog.showOpenDialog(mainWindow, {
@@ -894,29 +1075,44 @@ async function wyWeapiRequest(path, data, cookie) {
   return { ok: true, status: res.status, text: text, setCookie: setCookie };
 }
 function wySessionFile() { return path.join(userDataDir, 'netease-session.json'); }
+let wySessionCodecInstance = null;
+function wySessionCodec() {
+  if (!wySessionCodecInstance) {
+    wySessionCodecInstance = createSessionCodec({
+      isEncryptionAvailable: () => {
+        try { return !!(safeStorage && safeStorage.isEncryptionAvailable()); } catch (e) { return false; }
+      },
+      encryptString: s => safeStorage.encryptString(s),
+      decryptString: b => safeStorage.decryptString(b),
+    });
+  }
+  return wySessionCodecInstance;
+}
+function writeWySessionFile(payload) {
+  const file = wySessionFile();
+  fs.writeFileSync(file, JSON.stringify(payload), { encoding: 'utf8', mode: 0o600 });
+  try { if (process.platform !== 'win32') fs.chmodSync(file, 0o600); } catch (e) { /* ignore */ }
+}
 function wySessionGet() {
   try {
     const file = wySessionFile();
     if (!fs.existsSync(file)) return null;
-    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!raw || typeof raw !== 'object') return null;
-    if (raw.enc && raw.data) {
-      const buf = Buffer.from(raw.data, 'base64');
-      const txt = (safeStorage && safeStorage.isEncryptionAvailable()) ? safeStorage.decryptString(buf) : buf.toString('utf8');
-      return JSON.parse(txt);
+    let raw = null;
+    try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { raw = null; }
+    const codec = wySessionCodec();
+    const decoded = codec.decode(raw);
+    if (!decoded || !decoded.data) return null;
+    // 旧版明文数据：系统密钥存储可用时立刻迁移为加密持久化
+    if (decoded.needsMigration && codec.isEncryptionAvailable()) {
+      try { writeWySessionFile(codec.encode(decoded.data)); } catch (e2) { /* 迁移失败不影响本次读取 */ }
     }
-    return raw.data || null;
+    return decoded.data;
   } catch (e) { return null; }
 }
 function wySessionSet(data) {
   try {
     const obj = (data && typeof data === 'object') ? data : {};
-    let payload;
-    try {
-      if (safeStorage && safeStorage.isEncryptionAvailable()) payload = { enc: true, data: safeStorage.encryptString(JSON.stringify(obj)).toString('base64') };
-      else payload = { enc: false, data: obj };
-    } catch (e2) { payload = { enc: false, data: obj }; }
-    fs.writeFileSync(wySessionFile(), JSON.stringify(payload), 'utf8');
+    writeWySessionFile(wySessionCodec().encode(obj));
     return { ok: true };
   } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
 }
@@ -1180,7 +1376,7 @@ async function installDesktopUpdate(payload) {
 const CACHE_LIMIT_DEFAULT_MB = 300;
 const CACHE_LIMIT_MAX_MB = 102400;
 // 仅清理可再生的播放/请求缓存，不动 store.json、covers、sources 与登录态
-const CACHE_DIR_NAMES = ['Cache'];
+const CACHE_DIR_NAMES = ['Cache', 'audio-cache'];
 let cacheGuardTimer = null;
 
 function cacheLimitFile() { return path.join(userDataDir, 'cache-limit.json'); }
@@ -1233,6 +1429,7 @@ async function clearAppCache() {
   const before = cacheUsageBytes();
   const downloading = isUpdateDownloading();
   try { await session.defaultSession.clearCache(); } catch (e) { /* ignore */ }
+  if (audioCache) { try { audioCache.clear(); activeAudioLease = ''; } catch (e) { /* ignore */ } }
   if (!downloading) {
     try { fs.rmSync(updateDownloadDir(), { recursive: true, force: true }); } catch (e) { /* ignore */ }
   }
@@ -1343,6 +1540,7 @@ function registerIpc() {
   ipcMain.handle('playlist:importM3u', () => handleImportM3u());
   ipcMain.handle('data:export', () => handleExportData());
   ipcMain.handle('data:import', () => handleImportData());
+  ipcMain.handle('diagnostics:export', () => handleExportDiagnostics());
   ipcMain.handle('lyric:search', (_e, payload) => handleLyricSearch(payload && payload.keyword));
 
   ipcMain.handle('win:control', (_e, action) => {
@@ -1475,6 +1673,9 @@ function registerIpc() {
   ipcMain.handle('sources:resolveUrl', async (_e, payload) => {
     try { return { ok: true, ...(await resolvePlayUrl(payload || {})) }; } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
   });
+  ipcMain.handle('audio:prefetch', async (_e, payload) => {
+    try { return await prefetchAudio(payload || {}); } catch (e) { return { ok: false, cached: false, error: (e && e.message) || String(e) }; }
+  });
   ipcMain.handle('sources:lyric', async (_e, payload) => {
     try { return { ok: true, ...(await fetchLyric(payload || {})) }; } catch (e) { return { ok: false, lyric: '', tlyric: '', error: (e && e.message) || String(e) }; }
   });
@@ -1518,6 +1719,10 @@ if (!gotLock) {
     userDataDir = app.getPath('userData');
     coversDir = path.join(userDataDir, 'covers');
     scriptsDir = path.join(userDataDir, 'sources');
+    audioCacheDir = path.join(userDataDir, 'audio-cache');
+    logger = createLogger({ dir: path.join(userDataDir, 'logs'), console: !app.isPackaged });
+    logger.info('app.start', { version: app.getVersion(), platform: process.platform, arch: process.arch, electron: process.versions.electron });
+    audioCache = createAudioCache({ dir: audioCacheDir });
     // 从旧品牌「回声音乐」迁移用户数据（歌单/喜欢/设置/自定义源脚本）
     try {
       if (!fs.existsSync(path.join(userDataDir, 'store.json'))) {
@@ -1551,6 +1756,18 @@ if (!gotLock) {
       onEvent: (type, data) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('source:event', { type, data }); },
     });
     await initSources();
+    if (logger) {
+      try {
+        const recs = getRecords();
+        const failed = recs.filter(r => r.enabled && r.error);
+        logger.info('sources.ready', {
+          enabled: recs.filter(r => r.enabled).length,
+          loaded: recs.filter(r => manager.has(r.id)).length,
+          failed: failed.map(r => r.id).join(','),
+        });
+        failed.forEach(r => logger.warn('source.init.failed', { sourceId: r.id, error: r.error }));
+      } catch (e) { /* ignore */ }
+    }
 
     try {
       session.defaultSession.webRequest.onBeforeSendHeaders((details, cb) => {
@@ -1578,6 +1795,8 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    if (logger) { try { logger.info('app.quit', {}); } catch (e) { /* ignore */ } }
+    if (audioCache) { try { audioCache.cleanup(); } catch (e) { /* ignore */ } }
     if (store) store.flush();
     if (manager) manager.stopAll();
     try { globalShortcut.unregisterAll(); } catch (e) { /* ignore */ }

@@ -332,9 +332,9 @@ html.mobile .lp-lyrics{
   mask-image:linear-gradient(180deg,transparent 0%,#000 12%,#000 86%,transparent 100%);
 }
 html.mobile .lp-lyrics .l-line{
-  padding:9px 6px;font-size:15px;line-height:1.6;color:rgba(255,255,255,.46);
+  padding:9px 6px;font-size:calc(var(--lp-fs, 34px) * .44);line-height:1.6;font-weight:var(--lp-fw, 700);color:rgba(255,255,255,.46);
 }
-html.mobile .lp-lyrics .l-line.active{font-size:18px;transform:none}
+html.mobile .lp-lyrics .l-line.active{font-size:calc(var(--lp-fs, 34px) * .56);transform:none}
 html.mobile .lp-lyrics .l-trans{font-size:.76em;margin-top:3px}
 html.mobile .lp-empty{gap:6px}
 html.mobile .lp-empty-icon{width:58px;height:58px;margin-bottom:4px}
@@ -1272,10 +1272,10 @@ html.mobile #lyric-page .lp-artist{
 }
 html.mobile #lyric-page .lp-right{margin-top:16px}
 html.mobile #lyric-page .lp-lyrics .l-line{
-  padding:10px 8px;font-size:16px;line-height:1.7;color:rgba(255,255,255,.40);
+  padding:10px 8px;font-size:calc(var(--lp-fs, 34px) * .47);line-height:1.7;font-weight:var(--lp-fw, 700);color:rgba(255,255,255,.40);
 }
 html.mobile #lyric-page .lp-lyrics .l-line.active{
-  font-size:20px;font-weight:700;color:#fff;
+  font-size:calc(var(--lp-fs, 34px) * .6);font-weight:var(--lp-fw, 700);color:#fff;
   text-shadow:0 2px 22px rgba(255,255,255,.22);
 }
 html.mobile #lyric-page .lp-lyrics .l-trans{font-size:.76em;color:rgba(255,255,255,.46)}
@@ -2144,5 +2144,17 @@ html.mobile .m-head-logo{
 }
 html.mobile .mine-avatar{
   box-shadow:0 8px 18px rgba(229,62,85,.24), inset 0 1px 0 rgba(255,255,255,.34) !important;
+}
+
+/* 双态歌词（移动端）：纯文本歌词全亮不可跳转；浏览时“回到当前”胶囊按钮 */
+html.mobile #lyric-page.lp-plain .lp-lyrics .l-line{
+  opacity:1;color:#fff;cursor:default;transform:none;
+  font-size:calc(var(--lp-fs, 34px) * .47);font-weight:var(--lp-fw, 700);
+  text-shadow:0 1px 14px rgba(0,0,0,.35);
+}
+html.mobile #lyric-page .lp-lyrics-wrap{position:relative}
+html.mobile #lyric-page .lp-follow-btn{
+  bottom:8px;height:32px;padding:0 14px;font-size:12px;
+  background:rgba(16,16,20,.66);border-color:rgba(255,255,255,.24);
 }
 
