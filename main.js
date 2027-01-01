@@ -22,31 +22,19 @@ const ICON = path.join(APP_DIR, 'assets', 'icon.ico');
 const DEMO_SCRIPT = path.join(APP_DIR, 'assets', 'sources', 'demo-source.js');
 const BUILTIN_DIR = path.join(APP_DIR, 'assets', 'sources');
 
-/* 默认禁用的内置音源：三音源融合内嵌的 HelloWorld 后端会返回 TTS 警告音频，不再参与解析 */
-const DISABLED_BUILTIN_SOURCE_IDS = new Set(['sanyuan_v999']);
+/* 默认禁用的内置音源（当前保留的 3 个均已实测可用，全部默认启用） */
+const DISABLED_BUILTIN_SOURCE_IDS = new Set();
 
 /* 内置音源清单：随应用打包，自动登记并默认启用；每个脚本在独立 vm 上下文中运行，互不冲突。
- * 数组顺序即默认回退顺序：前一个源解析失败时，会立刻尝试后一个源。 */
+ * 数组顺序即默认回退顺序：前一个源解析失败时，会立刻尝试后一个源。
+ * 2027-01-01 逐源串行实测后过滤：酷我/网易云/QQ/酷狗/咪咕五平台全部可用的仅保留栖弦、星尘；
+ * 安妮在其声明支持的四平台全部可用，作为第三备用；其余 11 个音源因部分或全部平台失效已移除。 */
 const BUILTIN_SOURCE_DEFS = [
-  {
-    id: 'fish_music', name: 'fish_music', description: '落雪音乐（LX Music）全五源聚合音源：酷我 / 网易云 / 酷狗 / QQ音乐 / 咪咕，解析播放链接并支持无损音质。',
-    version: '1.10.0', author: '大鱼吃小鱼', homepage: 'https://m-api.ceseet.me/',
-    scriptFile: 'fish_music.js', subscriptionUrl: 'https://m-api.ceseet.me/script',
-  },
-  { id: 'sanyuan_v999', name: '三音源融合', description: '墨澜 / HelloWorld / 星海 融合音源：平台级路由、静默降级，支持 QQ / 网易云 / 酷狗 / 酷我 / 咪咕 / 汽水。', version: '9.9.9', author: '三源融合', homepage: '', scriptFile: 'sanyuan_v999.js' },
-  { id: 'molan_v240', name: '墨澜聚合音源', description: '全平台支持 flac，QQ / 网易云 / 酷我 / 酷狗 / 咪咕支持母带，含汽水音乐。', version: '2.4.0', author: '白姬9527', homepage: 'https://github.com/baiji6/molanyinyueyuan', scriptFile: 'molan_v240.js' },
-  { id: 'xinghai_v3223', name: '星海音乐源', description: 'GDAPI | 聚合 | 全平台支持 24bit FLAC。', version: 'v3.2.23', author: '万去了了 / 科学大魔王', homepage: 'https://zddyr.top/', scriptFile: 'xinghai_v3223.js' },
-  { id: 'huibi_agg', name: '回避聚合', description: '融合多源，全平台母带/全景声，智能缓存 + 并发/顺序回退，支持酷我代理解密。', version: '0.0.1', author: '回避', homepage: '', scriptFile: 'huibi_agg.js' },
-  { id: 'jiexiang_v230', name: '杰翔聚合音源', description: '全平台支持 flac，网易云 / QQ / 酷我 / 酷狗支持母带。', version: '2.3.0', author: '杰翔', homepage: 'https://github.com/haonanren118/jiexiang-Music-Source', scriptFile: 'jiexiang_v230.js' },
-  { id: 'xingchen_v110', name: '星尘音乐源', description: '全平台多源音源，多接口竞速、校验、缓存、打分。', version: '1.1.0', author: '', homepage: '', scriptFile: 'xingchen_v110.js' },
   { id: 'qixian_dev112', name: '栖弦Dev1.1.2蛊', description: '全平台多源音源。', version: '1.1.2', author: '', homepage: '', scriptFile: 'qixian_dev112.js' },
-  { id: 'yezi_qingming', name: '椰子音源 春·清明', description: '聚合五平台与 MF 转 LX 上游的自定义音源（春·清明版）。', version: '春·清明', author: '椰椰', homepage: 'https://github.com/Miao-moe/Coconut-Music-Source', scriptFile: 'yezi_qingming.js' },
-  { id: 'kulao_v310', name: '裤佬SVIP音源(二改整合版)', description: '基于安妮独家音源 v4 + 星海音乐源重构，支持搜索 / 播放 / 歌词 / 封面。', version: 'v3.1.0', author: '裤佬 | 安妮 | 星海 | 墨澜', homepage: 'https://Jsnzkpg.github.io', scriptFile: 'kulao_v310.js' },
-  { id: 'dujia_v9', name: '独家音源', description: '全平台（酷我 / 酷狗 / QQ / 网易云 / 咪咕 / 本地）播放链接解析。', version: '9', author: 'w', homepage: '', scriptFile: 'dujia_v9.js' },
+  { id: 'xingchen_v110', name: '星尘音乐源', description: '全平台多源音源，多接口竞速、校验、缓存、打分。', version: '1.1.0', author: '', homepage: '', scriptFile: 'xingchen_v110.js' },
   { id: 'anni_v7', name: '安妮独家音源 v7 洛雪版', description: '安妮独家音源 V7 洛雪兼容版（修复 QQ 音乐取链）。', version: '7.0.1', author: '电狗 / 移植：风宝', homepage: '', scriptFile: 'anni_v7.js' },
-  { id: 'hyw_music', name: 'HYWmusic_公益版', description: '公益版音源，支持酷我 / QQ / 网易云 / 咪咕 / 汽水 / 哔哩 / 油管 / 酷狗。', version: 'v1.3.0', author: 'Ryn', homepage: 'https://github.com/Macrohard0001/HYWmusic_source', scriptFile: 'hyw_music.js' },
-  { id: 'hw_midautumn', name: 'HelloWorld音源(中秋快乐)', description: 'HelloWorld 音源（中秋快乐版），支持酷我 / 酷狗 / QQ / 网易云 / 咪咕。', version: '260925', author: 'hello world', homepage: '', scriptFile: 'hw_midautumn.js' },
 ];
+const BUILTIN_SOURCE_ORDER = new Map(BUILTIN_SOURCE_DEFS.map((def, i) => [def.id, i]));
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.setAppUserModelId('com.music.desktop');
@@ -122,8 +110,9 @@ function publicSource(rec) {
 function getRecords() {
   if (!Array.isArray(store.data.sources)) store.data.sources = defaultSources();
   if (!store.data.sources.some(r => r.id === 'demo')) store.data.sources.unshift(defaultSources()[0]);
+  // 已从内置清单移除的失效音源，同步从旧用户数据中清掉，避免残留卡片与回退时报“脚本缺失”
+  store.data.sources = store.data.sources.filter(r => !(r && r.origin === 'builtin' && !BUILTIN_SOURCE_ORDER.has(r.id)));
   const removed = store.data.builtinRemoved || (store.data.builtinRemoved = {});
-  if (store.data.fishRemoved) removed.fish_music = true;
   for (const def of BUILTIN_SOURCE_DEFS) {
     if (removed[def.id]) continue;
     const existing = store.data.sources.find(r => r.id === def.id);
@@ -138,6 +127,14 @@ function getRecords() {
       existing.homepage = def.homepage;
       if (DISABLED_BUILTIN_SOURCE_IDS.has(def.id)) existing.enabled = false;
     }
+  }
+  // 已有用户数据里内置音源顺序可能来自旧版本：按当前清单重排内置源，保留自定义源与其它记录的位置
+  const builtinSlots = [];
+  store.data.sources.forEach((r, i) => { if (r && r.origin === 'builtin' && BUILTIN_SOURCE_ORDER.has(r.id)) builtinSlots.push(i); });
+  if (builtinSlots.length > 1) {
+    const ordered = builtinSlots.map(i => store.data.sources[i])
+      .sort((a, b) => BUILTIN_SOURCE_ORDER.get(a.id) - BUILTIN_SOURCE_ORDER.get(b.id));
+    builtinSlots.forEach((slot, i) => { store.data.sources[slot] = ordered[i]; });
   }
   return store.data.sources;
 }

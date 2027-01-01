@@ -332,7 +332,7 @@
       '</div></div>';
     const intro =
       '<div class="src-intro">' + icon('shield') +
-      '<div><strong>关于自定义音源</strong>：各平台（网易云 / 酷我 / 酷狗 / QQ音乐 / 咪咕）的搜索与歌词由应用内置公开检索接口完成；播放地址按顺序由已启用、且声明支持该平台的音源解析。应用已内置 fish_music 五源聚合音源，也可自行导入 LX Music 风格脚本。脚本只在本机沙箱内运行。</div></div>';
+      '<div><strong>关于自定义音源</strong>：各平台（网易云 / 酷我 / 酷狗 / QQ音乐 / 咪咕）的搜索与歌词由应用内置公开检索接口完成；播放地址按顺序由已启用、且声明支持该平台的音源解析。应用已内置栖弦、星尘、安妮三个实测有效音源，也可自行导入 LX Music 风格脚本。脚本只在本机沙箱内运行。</div></div>';
     const cards = list.map(sourceCardHtml).join('') || V.emptyHtml('plug', '还没有可用的音源', '点击右上角「导入脚本」或「添加订阅链接」');
     const sample =
       'lx.send(inited, {\n' +

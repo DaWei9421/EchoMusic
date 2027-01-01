@@ -324,6 +324,8 @@
 
   var state = { records: [], instances: new Map(), bootPromise: null };
   var builtinCache = null;
+  // 当前保留的内置音源均已实测可用，全部默认启用
+  var DISABLED_BUILTIN_IDS = {};
 
   function readJSON(key, fallback) {
     try { var v = JSON.parse(localStorage.getItem(key) || 'null'); return v === null ? fallback : v; } catch (e) { return fallback; }
@@ -554,11 +556,14 @@
 
   async function boot() {
     await ensureBuiltin();
-    var saved = loadRecords();
-    state.records = saved || [];
+    var saved = loadRecords() || [];
+    // 已从内置清单移除的失效音源，同步从旧数据中清掉，避免残留卡片与回退时报“音源脚本缺失”
+    if (Object.keys(builtinCache).length) {
+      saved = saved.filter(function (r) { return !(r && r.origin === 'builtin' && !builtinCache[r.id]); });
+    }
+    state.records = saved;
     var meta = loadMeta();
     var removed = meta.builtinRemoved || {};
-    if (meta.fishRemoved) removed.fish_music = true;
     // 把随 APK 打包的内置音源全部登记进来（保持原生返回顺序 = 默认回退顺序），已删除的内置源不再加回
     Object.keys(builtinCache).forEach(function (id) {
       if (removed[id]) return;
@@ -568,14 +573,27 @@
       state.records.push({
         id: id, name: pm.name || info.name || id, description: pm.description || info.description || '',
         version: pm.version || info.version || '', author: pm.author || info.author || '', homepage: pm.homepage || info.homepage || '',
-        origin: 'builtin', enabled: true, subscriptionUrl: info.subscriptionUrl || '', platforms: {}, addedAt: Date.now(), error: '',
+        origin: 'builtin', enabled: !DISABLED_BUILTIN_IDS[id], subscriptionUrl: info.subscriptionUrl || '', platforms: {}, addedAt: Date.now(), error: '',
       });
     });
+    // 原生返回顺序即最新回退顺序：已有记录中的内置音源按该顺序重排，自定义源位置不动
+    var builtinOrder = Object.keys(builtinCache);
+    var slots = [];
+    for (var si = 0; si < state.records.length; si++) {
+      var sr = state.records[si];
+      if (sr && sr.origin === 'builtin' && builtinOrder.indexOf(sr.id) >= 0) slots.push(si);
+    }
+    if (slots.length > 1) {
+      var orderedBuiltins = slots.map(function (i) { return state.records[i]; })
+        .sort(function (a, b) { return builtinOrder.indexOf(a.id) - builtinOrder.indexOf(b.id); });
+      slots.forEach(function (slot, i) { state.records[slot] = orderedBuiltins[i]; });
+    }
     var pending = [];
     for (var i = 0; i < state.records.length; i++) {
       var rec = state.records[i];
+      if (rec.origin === 'builtin' && DISABLED_BUILTIN_IDS[rec.id]) rec.enabled = false;
       // 旧版本加载失败时会把内置源写成 enabled=false 并持久化错误，这里自动恢复（用户手动停用的没有 error）
-      if (rec.origin === 'builtin' && rec.error && !rec.enabled) {
+      if (rec.origin === 'builtin' && rec.error && !rec.enabled && !DISABLED_BUILTIN_IDS[rec.id]) {
         rec.enabled = true;
         rec.error = '';
       }

@@ -1348,10 +1348,9 @@ public class EchoBridge {
         }
     }
 
-    // 内置音源顺序与桌面端 main.js 保持一致（同时是默认回退顺序）
+    // 内置音源顺序与桌面端 main.js 保持一致（同时是默认回退顺序）：仅保留 2027-01-01 实测有效的 3 个
     private static final String[] BUILTIN_SOURCE_IDS = {
-        "fish_music", "sanyuan_v999", "molan_v240", "xinghai_v3223", "huibi_agg", "jiexiang_v230",
-        "xingchen_v110", "qixian_dev112", "yezi_qingming", "kulao_v310", "dujia_v9", "anni_v7", "hyw_music", "hw_midautumn"
+        "qixian_dev112", "xingchen_v110", "anni_v7"
     };
 
     private Object sourcesBuiltin() {
@@ -1364,7 +1363,6 @@ public class EchoBridge {
                 s.put("id", id);
                 s.put("name", id);
                 s.put("origin", "builtin");
-                if ("fish_music".equals(id)) s.put("subscriptionUrl", "https://m-api.ceseet.me/script");
                 s.put("code", code);
                 list.put(s);
             }
